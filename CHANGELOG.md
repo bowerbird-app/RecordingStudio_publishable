@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `recording_studio_publishable_publishables.first_published_at` stores the first time a publishable went live. A save sets it when the row is published and the window is open. The value is `publish_at` when that time is present and already due, and the current time when `publish_at` is blank. A future `publish_at` stays empty until `WindowTransitionJob` runs at go-live, which stores `publish_at`. Unpublish, republish, reschedule, and edits leave the stored time in place. `update_publishable` and the publish form do not accept this field. `publishable_public_read` and the publish, unpublish, and `update_publishable` JSON include it.
+
+### Upgrade notes
+- Run the new migration. It adds a nullable `first_published_at` datetime and an index on `recording_studio_publishable_publishables`. There is no backfill. A row that is already live stays empty until the next save while it is live, or until a scheduled go-live job runs.
+- `publishable_public_read` gains `first_published_at`. The same key is on the publish, unpublish, and `update_publishable` JSON. It is output only.
+
 ## [1.6.2] - 2026-11-23
 
 ### Fixed

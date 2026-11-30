@@ -21,10 +21,18 @@ module RecordingStudioPublishable
                      "Rails.application.routes.default_url_options has a host. Empty when that host is missing. " \
                      "Empty unless this recording is live."
       }.freeze
+      FIRST_PUBLISHED_AT_SCHEMA = {
+        type: "string",
+        format: "date-time",
+        nullable: true,
+        description: "When this recording first went live. Set once. Unpublish, republish, reschedule, and edits " \
+                     "leave it in place. Empty until the recording has been live. This is not an input."
+      }.freeze
       OUTPUT_ONLY = {
         publishable_recording_id: { type: "string" }.freeze,
         public_path: PUBLIC_PATH_SCHEMA,
-        public_url: PUBLIC_URL_SCHEMA
+        public_url: PUBLIC_URL_SCHEMA,
+        first_published_at: FIRST_PUBLISHED_AT_SCHEMA
       }.freeze
       RECORDING_PROPERTIES = {
         id: { type: "string" }.freeze,
@@ -82,7 +90,7 @@ module RecordingStudioPublishable
       def self.column_fields(publishable, read)
         FIELDS.each_with_object({}) do |(name, field), pairs|
           pairs[name] = read.key?(name) ? read.fetch(name) : column_value(publishable, name, field)
-        end.merge(read.slice(:public_path, :public_url))
+        end.merge(read.slice(:public_path, :public_url, :first_published_at))
       end
 
       def self.column_value(publishable, name, field)

@@ -139,6 +139,8 @@ RecordingStudio::Recording.currently_published.limit(12)
 
 `published`, `indexable`, `scheduled`, `draft`, and `unpublished` use the newest kept parent recording and that parent's kept publishable child. Kept means every registered recording filter passes, including trash once Trashable registers one. A trashed parent, a trashed publishable, or an older parent does not put the recordable on the list. The publish window is `Publishable.currently_published`. `publish_at` at the current time is inside the window. `unpublish_at` at the current time is outside it.
 
+`first_published_at` is the first time that publishable was live. A save sets it when status is published and the window is open. The stored value is `publish_at` when that time is present and already due, and the current time when `publish_at` is blank. A future `publish_at` leaves `first_published_at` empty. `WindowTransitionJob` sets it to `publish_at` when that time arrives. Unpublish, republish, reschedule, and later edits leave the stored time in place. `update_publishable` and the publish form do not accept this field.
+
 `indexable` is the list Support and Press kits should use for public search. It is the published list, minus robots values that contain `noindex`, minus a canonical URL that is not a path or an http or https URL with a host. A blank canonical stays in the scope. `Page.indexable` does not ask Routing whether the public URL resolves. Call `indexable?` or `indexable_url` on the rows you render. `limit` and `count` run in SQL.
 
 `RecordingStudio::Recording.currently_published` is the same window for one recording and its kept publishable child. It does not require that recording to be the newest parent of the recordable. Chain it with other recording conditions. These scopes do not grant access. Accessible still decides who can read a root.
@@ -175,7 +177,7 @@ page_recording.publishable_public_read
 
 `publishable_public_read` is the public read for one recording. `PublishableSnapshot` uses it for `publish`, `unpublish`, and `update_publishable`. Press kits and press centers can merge the same hash into show and list payloads.
 
-The hash has `status`, `slug`, `publish_at`, `unpublish_at`, `public_path`, and `public_url`. `status` is `draft`, `published`, or `scheduled`. `publish_at` and `unpublish_at` are ISO 8601 strings, or empty. `public_path` is the public page path when the recording is live. The path uses the publishable child recording id and the slug. The default template is `/published/:uuid/:slug`. A type that set `path:` uses that template instead.
+The hash has `status`, `slug`, `publish_at`, `unpublish_at`, `first_published_at`, `public_path`, and `public_url`. `status` is `draft`, `published`, or `scheduled`. `publish_at`, `unpublish_at`, and `first_published_at` are ISO 8601 strings, or empty. `first_published_at` is empty until the recording has been live. `public_path` is the public page path when the recording is live. The path uses the publishable child recording id and the slug. The default template is `/published/:uuid/:slug`. A type that set `path:` uses that template instead.
 
 `public_url` is that path as an absolute URL when `Rails.application.routes.default_url_options` has a host. When that host is missing, `public_url` is empty. `public_path` and `public_url` are both empty unless the recording is live. A draft, a future `publish_at`, an `unpublish_at` that has arrived (including a time equal to now), and a trashed parent or publishable child leave both empty. `publish_at` equal to now is live.
 
@@ -183,7 +185,7 @@ Set the host on `Rails.application.routes.default_url_options`, for example `{ h
 
 ```ruby
 page_recording.publishable_public_read
-# status, slug, publish_at, unpublish_at, public_path, public_url
+# status, slug, publish_at, unpublish_at, first_published_at, public_path, public_url
 ```
 
 ## Layout
@@ -368,7 +370,7 @@ The social image id must be an image attachment recording that is a direct child
 - `social_description`
 - `social_image_attachment_recording_id`
 
-`status` is `draft`, `published`, or `scheduled`. `scheduled` is stored as `published`. `slug` is cleaned into lowercase URL-safe segments before it is saved. `My Slug` is stored as `my-slug`. A slug is not rejected. Field wording for these inputs lives in `PublishableSnapshot::FIELDS`. `Update` remains the source of truth for schedule and SEO flags. When schedule is off for the parent type, `Update` does not store `publish_at`, `unpublish_at`, or `time_zone`. When SEO is off, `Update` does not store `seo_title` or `seo_description`.
+`status` is `draft`, `published`, or `scheduled`. `scheduled` is stored as `published`. `slug` is cleaned into lowercase URL-safe segments before it is saved. `My Slug` is stored as `my-slug`. A slug is not rejected. Field wording for these inputs lives in `PublishableSnapshot::FIELDS`. `Update` remains the source of truth for schedule and SEO flags. When schedule is off for the parent type, `Update` does not store `publish_at`, `unpublish_at`, or `time_zone`. When SEO is off, `Update` does not store `seo_title` or `seo_description`. `first_published_at` is not an input. The response includes it when the recording has been live.
 
 The 200 body also includes `public_path` and `public_url`. They are output fields. `update_publishable` does not accept them. Both come from `publishable_public_read`. `public_path` is the public page path when the recording is live. `public_url` is the absolute URL when `Rails.application.routes.default_url_options` has a host, and empty when that host is missing. Both are empty unless the recording is live. The `publish` and `update_publishable` descriptions name these fields for MCP and OpenAPI.
 
@@ -445,7 +447,7 @@ end
 
 Manual publish, unpublish, and live field changes go through `Update` / `Transition` (UI, API, and host service calls).
 
-Scheduled go-live and expiry are **time-based reads**. `currently_published?` becomes true when `publish_at` arrives, and false when `unpublish_at` arrives, with no extra row write. `WindowTransitionJob` is the signal for those windows: `Update` enqueues it at `publish_at` / `unpublish_at`, and the job re-reads the parent and emits `published` or `unpublished` if the window still matches. Hosts need a real Active Job adapter so `wait_until` runs (Solid Queue, Sidekiq). An inline adapter will skip the job while the window is still in the future, then never run it later.
+Scheduled go-live and expiry are **time-based reads**. `currently_published?` becomes true when `publish_at` arrives, and false when `unpublish_at` arrives. Status and the window columns stay as they were. `WindowTransitionJob` is the signal for those windows: `Update` enqueues it at `publish_at` / `unpublish_at`, and the job re-reads the parent and emits `published` or `unpublished` if the window still matches. On the publish signal the job stores `first_published_at` when that column is still empty. Hosts need a real Active Job adapter so `wait_until` runs (Solid Queue, Sidekiq). An inline adapter will skip the job while the window is still in the future, then never run it later. A later save while the page is live stores `first_published_at` from `publish_at` if the job did not.
 
 Trash is not a Publishable write. If Trashable hides a published parent, listen to Trashable — this gem does not emit `unpublished` for that. Parent content `revise` (the page body, not the publishable child) also does not emit `revised`; that stays on `recordings.event_created`.
 

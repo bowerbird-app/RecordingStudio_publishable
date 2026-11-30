@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_000024) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -295,6 +295,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_000024) do
   create_table "recording_studio_publishable_publishables", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "canonical_url"
     t.datetime "created_at", null: false
+    t.datetime "first_published_at"
     t.string "meta_robots"
     t.datetime "publish_at"
     t.text "seo_description"
@@ -308,6 +309,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_000024) do
     t.datetime "unpublish_at"
     t.datetime "updated_at", null: false
     t.index ["canonical_url"], name: "index_rs_publishables_on_canonical_url"
+    t.index ["first_published_at"], name: "index_rs_publishables_on_first_published_at"
     t.index ["slug"], name: "index_rs_publishables_on_slug"
     t.index ["social_image_attachment_recording_id"], name: "index_rs_publishables_on_social_image_attachment_recording_id"
     t.index ["status", "publish_at", "unpublish_at"], name: "index_rs_publishables_on_state_window"

@@ -331,12 +331,15 @@ module RecordingStudioPublishable
         assert_equal "/blogs/#{child.id}/landing", published_body.fetch(:public_path)
         assert_equal "https://press.test/blogs/#{child.id}/landing", published_body.fetch(:public_url)
         assert_equal "published", published_body.fetch(:status)
+        assert_equal published.publishable.first_published_at.iso8601, published_body.fetch(:first_published_at)
 
         drafted = perform(:unpublish)
         drafted_body = PublishableSnapshot.call(drafted)
         assert_nil drafted_body.fetch(:public_path)
         assert_nil drafted_body.fetch(:public_url)
         assert_equal "draft", drafted_body.fetch(:status)
+        assert_equal drafted.publishable.first_published_at.iso8601, drafted_body.fetch(:first_published_at)
+        assert_equal published_body.fetch(:first_published_at), drafted_body.fetch(:first_published_at)
 
         updated = perform(:update_publishable, params: { slug: "live-landing", status: "published", time_zone: "UTC" })
         updated_body = PublishableSnapshot.call(updated)
@@ -354,6 +357,7 @@ module RecordingStudioPublishable
         assert_equal "scheduled", scheduled_body.fetch(:status)
         assert_nil scheduled_body.fetch(:public_path)
         assert_nil scheduled_body.fetch(:public_url)
+        assert_equal published_body.fetch(:first_published_at), scheduled_body.fetch(:first_published_at)
       ensure
         Rails.application.routes.default_url_options = previous
       end

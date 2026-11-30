@@ -2,7 +2,7 @@
 
 module RecordingStudioPublishable
   module PublicRead
-    KEYS = %i[status slug publish_at unpublish_at public_path public_url].freeze
+    KEYS = %i[status slug publish_at unpublish_at first_published_at public_path public_url].freeze
     ABSOLUTE_URL = %r{\Ahttps?://}i
 
     class << self
@@ -21,6 +21,7 @@ module RecordingStudioPublishable
           slug: publishable&.slug,
           publish_at: stamp(publishable, :publish_at),
           unpublish_at: stamp(publishable, :unpublish_at),
+          first_published_at: stamp(publishable, :first_published_at),
           public_path: path,
           public_url: url
         }

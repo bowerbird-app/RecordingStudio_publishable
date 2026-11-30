@@ -38,6 +38,8 @@ module RecordingStudioPublishable
     validates :social_description, length: { maximum: 200 }, allow_blank: true
     validate :publish_window_is_valid
 
+    include FirstPublishedAt
+
     scope :currently_published, lambda {
       now = Time.current
       where(status: statuses[:published])
@@ -80,9 +82,7 @@ module RecordingStudioPublishable
       published_state? && (publish_at.blank? || publish_at <= now) && (unpublish_at.blank? || unpublish_at > now)
     end
 
-    def published?(now = Time.current)
-      currently_published?(now)
-    end
+    def published?(now = Time.current) = currently_published?(now)
 
     def scheduled_for_future?(now = Time.current)
       published_state? && publish_at.present? && publish_at > now

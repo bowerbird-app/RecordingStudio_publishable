@@ -1,5 +1,15 @@
 # Upgrading
 
+## Unreleased first published time
+
+Run the new migration. It adds nullable `first_published_at` and an index to `recording_studio_publishable_publishables`. There is no backfill.
+
+`first_published_at` is the first time a publishable was live. A save sets it when the row is published and the window is open. The value is `publish_at` when that time is present and already due, and the current time when `publish_at` is blank. Scheduling a future `publish_at` leaves it empty. `WindowTransitionJob` stores `publish_at` in that column when the page actually goes live. Unpublish, republish, reschedule, and edits do not change it.
+
+`update_publishable` and the publish form do not accept `first_published_at`. `publishable_public_read` returns it as an ISO 8601 string, or empty when the recording has never been live. The publish, unpublish, and `update_publishable` JSON include the same value.
+
+Hosts that schedule pages need a real Active Job adapter so the go-live job runs. An inline adapter skips the job while `publish_at` is still in the future and does not run it later. A later save while the page is live stores `first_published_at` from `publish_at` if the job did not.
+
 ## 1.6.2 — Cleaned slugs
 
 Install `recording_studio_publishable` 1.6.2. No migration.
