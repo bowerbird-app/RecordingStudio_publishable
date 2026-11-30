@@ -6,9 +6,8 @@ module RecordingStudioPublishable
   # Fires when a stored publish/unpublish window is due.
   #
   # Public visibility is a time-based read of status + publish_at + unpublish_at.
-  # Nothing writes when a scheduled page goes live or expires, so this job is the
-  # write-adjacent signal: it re-reads the parent and emits the same after-commit
-  # events a manual publish/unpublish would.
+  # This job re-reads the parent and emits the same after-commit events a manual
+  # publish/unpublish would. On publish it also stores first_published_at once.
   class WindowTransitionJob < ActiveJob::Base
     queue_as :default
 

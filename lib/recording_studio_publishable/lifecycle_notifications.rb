@@ -110,6 +110,8 @@ module RecordingStudioPublishable
       previous, event = scheduled_transition(current, transition, expected)
       return if event.nil?
 
+      Publishable.remember_first_published_at!(parent_recording) if event == :published
+
       payload = payload_for(
         previous: previous,
         current: current,
