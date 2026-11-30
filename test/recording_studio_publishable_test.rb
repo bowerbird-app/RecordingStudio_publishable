@@ -6,7 +6,11 @@ class RecordingStudioPublishableTest < Minitest::Test
   def test_version_exists
     changelog = File.read(File.expand_path("../CHANGELOG.md", __dir__))
 
-    assert_equal "1.6.2", ::RecordingStudioPublishable::VERSION
+    assert_equal "1.7.0", ::RecordingStudioPublishable::VERSION
+    assert_includes changelog, "## [1.7.0]"
+    assert_includes changelog, "first_published_at"
+    assert_includes changelog, "Bump to `1.7.0`."
+    assert_includes changelog, "compare/v1.6.2...v1.7.0"
     assert_includes changelog, "## [1.6.2]"
     assert_includes changelog, "My Slug"
     assert_includes changelog, "compare/v1.6.1...v1.6.2"
