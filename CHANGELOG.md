@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-01
+
+### Fixed
+- Publish, unpublish, and `update_publishable` OpenAPI 200 schemas include `type: "object"` so MCP `outputSchema` is a JSON Schema object.
+
+### Upgrade notes
+- Bump to `1.7.1`. No migration.
+- Compare [v1.7.0...v1.7.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.0...v1.7.1).
+
 ## [1.7.0] - 2026-11-30
 
 ### Added

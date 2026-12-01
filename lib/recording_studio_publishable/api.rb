@@ -220,7 +220,7 @@ module RecordingStudioPublishable
             description: spec.fetch(:success),
             content: {
               "application/json" => {
-                schema: { properties: PublishableSnapshot.schema_properties }
+                schema: { type: "object", properties: PublishableSnapshot.schema_properties }
               }
             }
           }

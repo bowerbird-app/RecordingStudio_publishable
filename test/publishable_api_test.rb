@@ -210,6 +210,23 @@ class PublishableApiTest < Minitest::Test
     end
   end
 
+  def test_success_response_schema_is_an_object_with_unchanged_properties
+    with_fake_recording_studio_api do |api|
+      RecordingStudioPublishable::Api.register_capability_action!
+      expected_properties = RecordingStudioPublishable::Api::PublishableSnapshot.schema_properties
+
+      %i[publish unpublish update_publishable].each do |name|
+        schema = registration(api, name).dig(:openapi, :responses, "200", :content, "application/json", :schema)
+
+        assert_equal(
+          { type: "object", properties: expected_properties },
+          schema,
+          "#{name} 200 schema should be type object with the existing snapshot properties"
+        )
+      end
+    end
+  end
+
   def test_update_contract_carries_approved_field_wording
     with_fake_recording_studio_api do |api|
       RecordingStudioPublishable::Api.register_capability_action!
