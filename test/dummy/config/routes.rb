@@ -22,6 +22,7 @@ Rails.application.routes.draw do
   get "docs/components", to: "docs#components", as: :docs_components
 
   get "/publishable/placements", to: "quick_actions_placements#show", as: :quick_actions_placements
+  get "/publishable/toolbar", to: "quick_actions_placements#toolbar", as: :quick_actions_toolbar
 
   get "/dummy/pages/new", to: "dummy_pages#new", as: :new_dummy_page
   post "/dummy/pages", to: "dummy_pages#create", as: :dummy_pages

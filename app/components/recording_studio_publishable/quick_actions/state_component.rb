@@ -10,14 +10,19 @@ module RecordingStudioPublishable
       end
 
       def call
-        tag.span(safe_join([icon, label].compact), **span_attributes)
+        tag.span(**span_attributes) { safe_join([icon, label].compact) }
       end
 
       private
 
       def span_attributes
+        # Block flex, not inline. An inline box adds a line box and the trigger
+        # sits higher than the other buttons in an outlined group.
         attributes = {
-          class: ClassNames.merge("inline-flex items-center gap-2", @presenter.target_classes(:state)),
+          class: ClassNames.merge(
+            "flex items-center gap-2",
+            @presenter.target_classes(:state)
+          ),
           data: span_data
         }
         attributes[:id] = @presenter.state_id if @identify
@@ -35,7 +40,7 @@ module RecordingStudioPublishable
       def label
         return if @presenter.trigger_text.blank?
 
-        tag.span(@presenter.trigger_text)
+        @presenter.trigger_text
       end
 
       def icon

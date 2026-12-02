@@ -1,0 +1,10 @@
+<% content_for :title, "Toolbar" %>
+<% flat_pack_page_nav(round: true, style: :default, back_href: quick_actions_placements_path, back_tooltip: "Back") %>
+
+<div id="publishable-toolbar-demo">
+  <%= render FlatPack::ButtonGroup::Component.new(variant: :outlined) do |group| %>
+    <% group.button(FlatPack::Button::Component.new(text: "+ Section", style: :secondary, size: :sm, type: "button")) %>
+    <% group.button(RecordingStudioPublishable::QuickActions::Component.new(recording: @recording, size: :sm)) %>
+    <% group.button(FlatPack::Button::Component.new(text: "More", style: :secondary, size: :sm, type: "button")) %>
+  <% end %>
+</div>

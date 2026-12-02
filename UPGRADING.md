@@ -1,5 +1,17 @@
 # Upgrading
 
+## 1.7.1 — Toolbar alignment
+
+Install `recording_studio_publishable` 1.7.1. No migration.
+
+The publish dropdown is an inline flex row. A blank alert is not in the HTML. The label no longer wraps its text in a second span. In an outlined button group, the trigger's top and height match the sibling buttons.
+
+A turbo update still looks for `.publishable-quick-actions-alert`. When the alert was blank, the dropdown controller adds that hook above the trigger after connect. An alert passed into the component is rendered there from the start.
+
+Rebuild host Tailwind after the bump so `inline-flex`, `items-center`, `flex`, `absolute`, `bottom-full`, `left-0`, and `z-50` are generated.
+
+Compare [v1.7.0...v1.7.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.0...v1.7.1).
+
 ## 1.7.0 — First published time
 
 Install `recording_studio_publishable` 1.7.0. Run the new migration. It adds nullable `first_published_at` and an index to `recording_studio_publishable_publishables`. There is no backfill.

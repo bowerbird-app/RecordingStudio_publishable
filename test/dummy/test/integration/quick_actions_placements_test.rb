@@ -15,6 +15,28 @@ class QuickActionsPlacementsTest < ActionDispatch::IntegrationTest
     sign_in @user
   end
 
+  test "toolbar page puts the publish trigger in an outlined group with sibling buttons" do
+    recording = placement_recording
+    draft!(recording)
+
+    get quick_actions_toolbar_path
+
+    assert_response :success
+    document = Nokogiri::HTML(response.body)
+    group = document.at_css("#publishable-toolbar-demo .fp-button-group--outlined")
+    assert group
+    assert_equal "outlined", group["data-variant"]
+
+    labels = group.css("button").map { |button| button.text.squish }
+    assert_includes labels, "+ Section"
+    assert_includes labels, "Draft"
+    assert_includes labels, "More"
+
+    trigger = group.at_css("[data-flat-pack--button-dropdown-target='trigger']")
+    assert_includes trigger.text, "Draft"
+    assert_equal 1, group.css("[data-controller~='publishable-quick-actions']").length
+  end
+
   test "demo page shows the publish dropdown and the rows inside a host menu" do
     recording = placement_recording
     draft!(recording)
