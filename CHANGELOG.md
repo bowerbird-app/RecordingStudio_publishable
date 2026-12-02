@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-02
+
+### Fixed
+- The publish dropdown lines up with the other buttons in an outlined Flatpack button group. The control is an inline flex row. A blank alert is not rendered, so it does not add a line box above the trigger. The label is one row, with no extra inner span. After the page connects, the dropdown still has an alert hook above the trigger for a later turbo update.
+
+### Upgrade notes
+- Bump to `1.7.1`. No migration. Rebuild host Tailwind so the new layout utilities are in the stylesheet.
+- Compare [v1.7.0...v1.7.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.0...v1.7.1).
+
 ## [1.7.0] - 2026-11-30
 
 ### Added

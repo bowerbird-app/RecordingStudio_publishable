@@ -5,6 +5,10 @@ class QuickActionsPlacementsController < ApplicationController
     @recording = placement_recording
   end
 
+  def toolbar
+    @recording = placement_recording
+  end
+
   private
 
   def placement_recording

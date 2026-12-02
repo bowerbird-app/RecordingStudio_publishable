@@ -148,6 +148,29 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "dropdown root is inline flex and a blank alert is not rendered" do
+    recording = draft_recording("Aligned dropdown page", "aligned-dropdown")
+    html = render_quick_actions(recording)
+    document = Nokogiri::HTML(html)
+    wrapper = document.at_css("##{RecordingStudioPublishable::QuickActions::Component.wrapper_id(recording)}")
+    classes = wrapper["class"].to_s.split
+
+    assert_equal "publishable-quick-actions", wrapper["data-controller"]
+    assert_includes classes, "inline-flex"
+    assert_includes classes, "items-center"
+    refute_includes classes, "contents"
+    assert wrapper["data-publishable-quick-actions-recording-class-value"].present?
+    refute wrapper.at_css(".publishable-quick-actions-alert")
+    refute_includes wrapper.text, "fp-alert"
+
+    filled = Nokogiri::HTML(render_quick_actions(recording, alert: "Try again"))
+    alert = filled.at_css(".publishable-quick-actions-alert")
+
+    assert_includes alert.text, "Try again"
+    assert_includes alert["class"].to_s.split, "absolute"
+    assert_includes alert["class"].to_s.split, "publishable-quick-actions-alert"
+  end
+
   test "dropdown uses kit trigger_label menu_class and keep-open forms" do
     recording = draft_recording("Kit hooks page", "kit-hooks")
     html = render_quick_actions(recording, menu_class: "host-publish-menu")
@@ -386,10 +409,13 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
     state = Nokogiri::HTML(section).at_css("[data-publishable-quick-actions-target='state']")
     classes = state["class"].to_s.split
 
-    assert_includes classes, "inline-flex"
+    assert_includes classes, "flex"
     assert_includes classes, "items-center"
-    assert_equal %w[svg span], state.element_children.map(&:name)
-    assert state.element_children.last.text.present?
+    refute_includes classes, "inline-flex"
+    refute_includes classes, "leading-none"
+    assert_equal %w[svg], state.element_children.map(&:name)
+    assert state.text.present?
+    refute state.at_css("span")
   end
 
   def wrapper_html(recording)

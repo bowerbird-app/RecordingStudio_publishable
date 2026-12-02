@@ -14,6 +14,7 @@ This Rails app validates `recording_studio_publishable` inside a host applicatio
 - Publish settings is a hub. The list starts with Preview or View, then Schedule, SEO, and Social. On desktop the list sits in a card, left-aligned at a narrower width. The title and dropdown keep the full layout width
 - a host **publish dropdown** on the Pages table (`QuickActions`) so a page can go live or unpublish without opening that screen. Schedule, SEO, and Social in the dropdown open those screens. Draft and scheduled menus include Preview. Live menus include View
 - `/publishable/placements` shows that control on the page and, inside a host dropdown named Menu, as one collapsed line that opens the same rows
+- `/publishable/toolbar` puts that same Draft trigger in an outlined button group, between + Section and More
 - the default public route at `/published/:uuid/:slug`
 - seeded published indexable, published hidden-from-search, scheduled, and draft pages so head tags, `indexable?`, and the three dropdown states can be checked
 
@@ -65,6 +66,7 @@ Authenticated pages include `RecordingStudio::RootSwitchable::ControllerSupport`
 
 - `/` - publishable demo home page
 - `/publishable/placements` - publish control on the page, and rows inside a host dropdown
+- `/publishable/toolbar` - Draft trigger in an outlined button group, next to + Section and More
 - `/recordings/:recording_id/publishable/edit` - Publish settings hub
 - `/recordings/:recording_id/publishable/schedule` - schedule screen
 - `/recordings/:recording_id/publishable/search` - SEO screen
