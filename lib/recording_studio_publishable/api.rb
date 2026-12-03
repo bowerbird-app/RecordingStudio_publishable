@@ -71,11 +71,17 @@ module RecordingStudioPublishable
       Registration.register!
     end
 
-    def self.override_openapi(type:, action:, title: nil, description: nil)
+    def self.override_openapi(type:, action:, title: nil, description: nil, tag_suffix: nil)
       name = action.to_sym
       ACTIONS.fetch(name)
 
-      OpenapiOverrides.write(type: type, action: name, title: title, description: description)
+      OpenapiOverrides.write(
+        type: type,
+        action: name,
+        title: title,
+        description: description,
+        tag_suffix: tag_suffix
+      )
       nil
     end
 
