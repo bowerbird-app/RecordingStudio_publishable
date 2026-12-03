@@ -143,15 +143,15 @@ class PublishableApiActionsTest < ActionDispatch::IntegrationTest
     RecordingStudioPublishable::Api.override_openapi(
       type: "Article",
       action: :publish,
-      tag_suffix: "Article Settings"
+      tag_suffix: "Settings"
     )
 
     merged = RecordingStudioPublishable::Api.openapi_for(action: :publish, type: "Article")
     looked_up = capability_action(:publish).openapi_for(type: "Article", action: :publish)
     page = RecordingStudioPublishable::Api.openapi_for(action: :publish, type: "Page")
 
-    assert_equal "Article Settings", merged.fetch(:tag_suffix)
-    assert_equal "Article Settings", looked_up.fetch(:tag_suffix)
+    assert_equal "Settings", merged.fetch(:tag_suffix)
+    assert_equal "Settings", looked_up.fetch(:tag_suffix)
     assert_equal RecordingStudioPublishable::Api::ACTIONS.fetch(:publish).fetch(:summary),
                  merged.fetch(:summary)
     assert_equal RecordingStudioPublishable::Api::ACTIONS.fetch(:publish).fetch(:description),

@@ -325,7 +325,7 @@ RecordingStudioPublishable::Api.override_openapi(
   action: :publish,
   title: "Press Kit - Publish",
   description: "Publishes this press kit so visitors can see the live page.",
-  tag_suffix: "Press Kit Settings"
+  tag_suffix: "Settings"
 )
 ```
 

@@ -191,7 +191,7 @@ class PublishableApiTest < Minitest::Test
       RecordingStudioPublishable::Api.override_openapi(
         type: "Article",
         action: :publish,
-        tag_suffix: "Article Settings"
+        tag_suffix: "Settings"
       )
 
       article_publish = RecordingStudioPublishable::Api.openapi_for(action: :publish, type: "Article")
@@ -201,11 +201,11 @@ class PublishableApiTest < Minitest::Test
       lookup = registration(api, :publish).fetch(:openapi_for)
       looked_up = lookup.call(type: "Article", action: :publish)
 
-      assert_equal "Article Settings", article_publish.fetch(:tag_suffix)
+      assert_equal "Settings", article_publish.fetch(:tag_suffix)
       assert_equal DESCRIPTIONS.fetch(:publish), article_publish.fetch(:description)
       assert_equal SUMMARIES.fetch(:publish), article_publish.fetch(:summary)
       refute article_publish.key?(:title)
-      assert_equal "Article Settings", looked_up.fetch(:tag_suffix)
+      assert_equal "Settings", looked_up.fetch(:tag_suffix)
       refute article_unpublish.key?(:tag_suffix)
       refute page.key?(:tag_suffix)
       refute generic.key?(:tag_suffix)
