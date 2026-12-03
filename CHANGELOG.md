@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-03
+
+### Added
+- `RecordingStudioPublishable::Api.override_openapi` accepts optional `tag_suffix`. That string is stored on the per-type overlay and merged onto the hash from `Api.openapi_for(action:, type:)`, so Recording Studio API OpenAPI and MCP catalogs can group the action as `"<owner> <suffix>"`. Title and description stay optional. A call with no title, description, or tag_suffix still clears the overlay. A call that passes only `tag_suffix` stores that suffix and leaves the generic title and description in place.
+
+### Upgrade notes
+- Bump to `1.7.2`. No migration. Hosts that want a docs-sidebar group pass `tag_suffix:` on `override_openapi`. Hosts that only set title and description do not need to change.
+- Compare [v1.7.1...v1.7.2](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.1...v1.7.2).
+
 ## [1.7.1] - 2026-12-02
 
 ### Fixed

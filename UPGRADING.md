@@ -1,5 +1,15 @@
 # Upgrading
 
+## 1.7.2 — OpenAPI tag suffix
+
+Install `recording_studio_publishable` 1.7.2. No migration.
+
+`RecordingStudioPublishable::Api.override_openapi` accepts optional `tag_suffix` alongside title and description. The stored overlay is merged onto `Api.openapi_for` for that type and action. Recording Studio API uses that field for the MCP docs group (`"<owner> <suffix>"`).
+
+A call with no title, description, or tag_suffix still clears the overlay. Passing only `tag_suffix` stores it and keeps the generic title and description. Title- and description-only callers are unchanged.
+
+Compare [v1.7.1...v1.7.2](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.1...v1.7.2).
+
 ## 1.7.1 — Toolbar alignment
 
 Install `recording_studio_publishable` 1.7.1. No migration.

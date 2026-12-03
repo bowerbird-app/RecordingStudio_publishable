@@ -4,16 +4,14 @@ module RecordingStudioPublishable
   module Api
     module OpenapiOverrides
       class << self
-        def write(type:, action:, title:, description:)
+        def write(type:, action:, title:, description:, tag_suffix: nil)
           key = key_for(type, action)
-          if title.nil? && description.nil?
+          overlay = { title: title, description: description, tag_suffix: tag_suffix }.compact
+          if overlay.empty?
             store.delete(key)
             return
           end
 
-          overlay = {}
-          overlay[:title] = title unless title.nil?
-          overlay[:description] = description unless description.nil?
           store[key] = overlay.freeze
         end
 

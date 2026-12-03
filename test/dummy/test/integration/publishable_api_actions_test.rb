@@ -127,11 +127,37 @@ class PublishableApiActionsTest < ActionDispatch::IntegrationTest
 
     assert_equal "Article - Publish", article[:title] || article["title"]
     assert_equal "Publishes this article now.", article[:description] || article["description"]
+    assert_nil article[:tag_suffix] || article["tag_suffix"]
     assert_equal RecordingStudioPublishable::Api::ACTIONS.fetch(:publish).fetch(:summary),
                  page[:summary] || page["summary"]
     assert_equal RecordingStudioPublishable::Api::ACTIONS.fetch(:publish).fetch(:description),
                  page[:description] || page["description"]
     assert_nil page[:title] || page["title"]
+    assert_nil page[:tag_suffix] || page["tag_suffix"]
+  ensure
+    RecordingStudioPublishable::Api.override_openapi(type: "Article", action: :publish)
+  end
+
+  test "openapi_for includes tag_suffix when overridden for that type" do
+    register_page_api!
+    RecordingStudioPublishable::Api.override_openapi(
+      type: "Article",
+      action: :publish,
+      tag_suffix: "Settings"
+    )
+
+    merged = RecordingStudioPublishable::Api.openapi_for(action: :publish, type: "Article")
+    looked_up = capability_action(:publish).openapi_for(type: "Article", action: :publish)
+    page = RecordingStudioPublishable::Api.openapi_for(action: :publish, type: "Page")
+
+    assert_equal "Settings", merged.fetch(:tag_suffix)
+    assert_equal "Settings", looked_up.fetch(:tag_suffix)
+    assert_equal RecordingStudioPublishable::Api::ACTIONS.fetch(:publish).fetch(:summary),
+                 merged.fetch(:summary)
+    assert_equal RecordingStudioPublishable::Api::ACTIONS.fetch(:publish).fetch(:description),
+                 merged.fetch(:description)
+    refute page.key?(:tag_suffix)
+    refute page.key?("tag_suffix")
   ensure
     RecordingStudioPublishable::Api.override_openapi(type: "Article", action: :publish)
   end
