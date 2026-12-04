@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-12-04
+
+### Fixed
+- The 200 OpenAPI schema for `publish`, `unpublish`, and `update_publishable` is an object with the existing `PublishableSnapshot` properties. Claude's strict `tools/list` requires `type: object` at the top of that schema.
+
+### Upgrade notes
+- Bump to `1.7.3`. No migration. MCP catalogs that list these actions pick up the object type on the next API reload.
+- Compare [v1.7.2...v1.7.3](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.2...v1.7.3).
+
 ## [1.7.2] - 2026-12-03
 
 ### Added
