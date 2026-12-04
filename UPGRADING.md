@@ -1,5 +1,13 @@
 # Upgrading
 
+## 1.7.3 — Object 200 schema
+
+Install `recording_studio_publishable` 1.7.3. No migration.
+
+The 200 schema for `publish`, `unpublish`, and `update_publishable` is `{ type: "object", properties: PublishableSnapshot.schema_properties }`. Snapshot fields, descriptions, and `tag_suffix` overlays are unchanged. MCP catalogs that list those actions pick up the object type on the next API reload.
+
+Compare [v1.7.2...v1.7.3](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.2...v1.7.3).
+
 ## 1.7.2 — OpenAPI tag suffix
 
 Install `recording_studio_publishable` 1.7.2. No migration.

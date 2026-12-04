@@ -43,6 +43,22 @@ class PublishableApiTest < Minitest::Test
     end
   end
 
+  def test_success_schema_is_an_object_with_snapshot_properties
+    with_fake_recording_studio_api do |api|
+      RecordingStudioPublishable::Api.register_capability_action!
+      expected = {
+        type: "object",
+        properties: RecordingStudioPublishable::Api::PublishableSnapshot.schema_properties
+      }
+
+      %i[publish unpublish update_publishable].each do |name|
+        schema = registration(api, name).dig(:openapi, :responses, "200", :content, "application/json", :schema)
+
+        assert_equal expected, schema
+      end
+    end
+  end
+
   def test_second_registration_does_not_add_another_row
     with_fake_recording_studio_api do |api|
       RecordingStudioPublishable::Api.register_capability_action!
