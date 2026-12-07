@@ -1,5 +1,13 @@
 # Upgrading
 
+## 1.7.4 — Shared publishable reads
+
+Install `recording_studio_publishable` 1.7.4. No migration.
+
+A request that loads several publishable recordables, or their parent recordings, shares the newest-parent lookup, the publishable-child lookup, and `published?`. `currently_published?` uses the loaded publishable row when that row is loaded and the recording filters can be answered in memory. One recordable on its own still reads on each call. Publish, unpublish, and `reload` drop the shared notes. Nothing is stored in `Rails.cache`.
+
+Compare [v1.7.3...v1.7.4](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.3...v1.7.4).
+
 ## 1.7.3 — Object 200 schema
 
 Install `recording_studio_publishable` 1.7.3. No migration.

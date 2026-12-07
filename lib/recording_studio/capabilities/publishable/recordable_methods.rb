@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "active_support/concern"
+require "recording_studio_publishable/reads"
 
 module RecordingStudio
   module Capabilities
@@ -24,6 +25,19 @@ module RecordingStudio
             layout: options[:public_layout],
             path: effective_path
           )
+        end
+
+        included do
+          after_find :note_publishable_recordable_read if respond_to?(:after_find)
+        end
+
+        def note_publishable_recordable_read
+          RecordingStudioPublishable::Reads.note_recordable(self)
+        end
+
+        def reload(...)
+          RecordingStudioPublishable::Reads.forget_recordable!(self)
+          super
         end
 
         class_methods do
@@ -116,7 +130,7 @@ module RecordingStudio
         end
 
         def published?
-          self.class.published.where(id: id).exists?
+          RecordingStudioPublishable::Reads::PublishedSet.include?(self)
         end
 
         def draft?

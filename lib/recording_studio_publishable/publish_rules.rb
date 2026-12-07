@@ -6,12 +6,7 @@ module RecordingStudioPublishable
 
     class << self
       def newest_kept_parent(recordable)
-        return if recordable.nil? || recordable.id.blank?
-
-        RecordingStudio::Recording.kept.where(
-          recordable_type: recordable.class.name,
-          recordable_id: recordable.id
-        ).order(:created_at, :id).last
+        Reads::ParentLoad.newest(recordable)
       end
 
       def hides_from_index?(meta_robots)

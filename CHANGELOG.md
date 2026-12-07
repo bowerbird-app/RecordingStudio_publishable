@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.4] - 2026-12-07
+
+### Fixed
+- Loading a set of publishable recordables, or their parent recordings, no longer repeats the newest-parent lookup, the publishable-child lookup, the publishable row lookup, `currently_published?`, `published?`, or `published_url` once per recording.
+
+### Upgrade notes
+- Bump to `1.7.4`. No migration. A request that loads a set shares those reads. Publish, unpublish, and `reload` read again. Nothing is stored in `Rails.cache`.
+- Compare [v1.7.3...v1.7.4](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.3...v1.7.4).
+
 ## [1.7.3] - 2026-12-04
 
 ### Fixed

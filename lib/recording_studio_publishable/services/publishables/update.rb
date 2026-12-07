@@ -39,6 +39,8 @@ module RecordingStudioPublishable
           success(updated_recording)
         rescue StandardError => e
           failure(e)
+        ensure
+          RecordingStudioPublishable::Reads.clear!
         end
 
         def emit_lifecycle_notifications!(previous)
