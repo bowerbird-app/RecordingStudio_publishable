@@ -13,10 +13,16 @@ module RecordingStudioPublishable
             .merge(RecordingStudioPublishable::Publishable.currently_published)
             .distinct
       }
+      after_find :note_publishable_read
+    end
+
+    def reload(...)
+      RecordingStudioPublishable::Reads.forget_recording!(self)
+      super
     end
 
     def publishable_child_recording
-      child_recordings.kept.of_type(RecordingStudioPublishable::Publishable).first
+      RecordingStudioPublishable::Reads::ChildLoad.first_child(self)
     end
 
     def current_publishable
@@ -24,9 +30,13 @@ module RecordingStudioPublishable
     end
 
     def currently_published?
-      return false if id.blank?
+      RecordingStudioPublishable::Reads::ChildLoad.published?(self) do
+        self.class.currently_published.exists?(id: id)
+      end
+    end
 
-      self.class.currently_published.exists?(id: id)
+    def note_publishable_read
+      RecordingStudioPublishable::Reads.note_recording(self)
     end
 
     def published?

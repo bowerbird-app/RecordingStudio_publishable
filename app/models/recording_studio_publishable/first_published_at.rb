@@ -6,6 +6,8 @@ module RecordingStudioPublishable
 
     included do
       before_save :stamp_first_published_at
+      after_save { Reads.clear! }
+      after_destroy { Reads.clear! }
     end
 
     class_methods do
