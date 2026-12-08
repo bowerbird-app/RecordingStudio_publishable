@@ -96,6 +96,7 @@ module RecordingStudioPublishable
       "form.replace_image" => "Click to replace image.",
       "form.character_count" => "%{count} / %{limit} characters",
       "flashes.save_failed" => "Could not save that.",
+      "flashes.saved" => "Saved.",
       "flashes.update_failed" => "Could not update this page.",
       "flashes.not_found" => "Publishable not found",
       "flashes.status_updated" => "Publishable status updated",

@@ -4,6 +4,7 @@ RecordingStudioPublishable.configure do |config|
   # nil falls through to RecordingStudio.configuration.layout, then
   # recording_studio/default_layout. Do not hard-code that layout name.
   config.layout = nil
+  config.screens_in_modal = true
 
   config.management_authorizer = lambda do |recording:, actor:, **|
     actor.present? &&

@@ -11,6 +11,11 @@
       <%= icon_for(row) %>
       <span class="flex-1"><%= row.text %></span>
     <% end %>
+  <% elsif modal_trigger?(row) %>
+    <button type="button" class="<%= item_classes %>" role="menuitem" data-modal-id="<%= row.data[:modal_id] %>">
+      <%= icon_for(row) %>
+      <span class="flex-1"><%= row.text %></span>
+    </button>
   <% else %>
     <%= link_to row.href, **link_options(row) do %>
       <%= icon_for(row) %>

@@ -65,11 +65,13 @@ module RecordingStudioPublishable
 
       if result.success?
         return render_json_update if request.format.json?
+        return render_modal_save(job) if modal_save?(job)
 
         return redirect_to_job(job, notice: job.notice)
       end
 
       return render json: { error: result.error }, status: :unprocessable_entity if request.format.json?
+      return render_modal_failure(job, result) if modal_save?(job)
 
       Rails.logger.warn("[PublishablesController#update] failure: #{result.error.inspect}")
       redirect_to_job(job, alert: result.error.presence || Copy.t("flashes.save_failed"))
@@ -422,7 +424,42 @@ module RecordingStudioPublishable
       true
     end
 
-    helper_method :publish_job_path
+    helper_method :publish_job_path, :publishable_screen_modal_id
+
+    def publishable_screen_modal_id
+      RecordingStudioPublishable::ScreenModal.from_frame(
+        request.headers["Turbo-Frame"],
+        screen: @job&.key
+      )
+    end
+
+    def modal_save?(job)
+      publishable_screen_modal_id_for(job.key).present?
+    end
+
+    def publishable_screen_modal_id_for(screen)
+      RecordingStudioPublishable::ScreenModal.from_frame(
+        request.headers["Turbo-Frame"],
+        screen: screen
+      )
+    end
+
+    def render_modal_save(job)
+      @parent_recording.reload
+      @modal_id = publishable_screen_modal_id_for(job.key)
+      @modal_toast = Copy.t("flashes.saved")
+      @transition_warnings = []
+      @transition_alert = nil
+      @quick_actions_presenter = quick_actions_presenter_for({})
+      render :modal_save, formats: [:turbo_stream]
+    end
+
+    def render_modal_failure(job, result)
+      assign_publishable_form_state
+      @job = job
+      flash.now[:alert] = result.error.presence || Copy.t("flashes.save_failed")
+      render job.key.to_s, status: :unprocessable_entity
+    end
 
     def publish_job_path(job)
       public_send(RecordingStudioPublishable::PublishJobs.path_method(job), recording_id: @parent_recording.id)

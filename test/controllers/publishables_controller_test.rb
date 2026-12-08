@@ -676,6 +676,29 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     refute_includes response.body, "Select social image"
   end
 
+  test "schedule page wires the schedule controller and has no inline script" do
+    parent_recording = build_publishable_parent(title: "Spring Release Notes")
+
+    get recording_studio_publishable.schedule_recording_publishable_path(recording_id: parent_recording.id)
+
+    assert_response :success
+    schedule = Nokogiri::HTML(response.body).at_css("[data-controller='publishable-schedule']")
+    assert schedule
+    assert_equal "Never", schedule["data-publishable-schedule-never-label-value"]
+    assert_empty schedule.css("script")
+
+    unpublish = schedule.at_css('input[name="publishable[unpublish_at]"]')
+    assert_equal "unpublishAt", unpublish["data-publishable-schedule-target"]
+    assert_equal "datetime-local", unpublish["type"]
+
+    time_zone = schedule.at_css('select[name="publishable[time_zone]"]')
+    assert_equal "timeZone", time_zone["data-publishable-schedule-target"]
+
+    refute_includes response.body, "<script>"
+    refute_includes response.body, "initializePublishableTimeZoneDefault"
+    refute_includes response.body, "initializeUnpublishNeverDisplay"
+  end
+
   test "search page has listing fields and not times or social image" do
     parent_recording = build_publishable_parent(title: "Spring Release Notes")
 
@@ -1014,6 +1037,127 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     refute_equal "should-not-change", parent_recording.reload.current_publishable&.slug
   end
 
+  test "schedule page stays a full page when screens stay on pages" do
+    parent_recording = build_publishable_parent(title: "Spring Release Notes")
+    RecordingStudioPublishable.configuration.screens_in_modal = false
+
+    get schedule_path_for(parent_recording)
+
+    assert_response :success
+    assert_includes response.body, "Pick when this goes live."
+    refute_includes response.body, "publishable-schedule-screen"
+    refute_includes response.body, "data-fp-screen"
+  ensure
+    RecordingStudioPublishable.configuration.screens_in_modal = true
+  end
+
+  test "a modal frame returns that screen and hides the page nav" do
+    parent_recording = build_publishable_parent(title: "Spring Release Notes")
+    screens = {
+      "schedule" => ["Schedule", "Pick when this goes live."],
+      "search" => ["SEO", "How this shows up in search."],
+      "social" => ["Social", "How this looks when someone shares it."]
+    }
+
+    screens.each do |screen, (title, subtitle)|
+      modal_id = screen_modal_id(parent_recording, screen)
+      get send("#{screen}_path_for", parent_recording), headers: { "Turbo-Frame" => "#{modal_id}-screen" }
+
+      assert_response :success
+      frame = Nokogiri::HTML(response.body).at_css("turbo-frame##{modal_id}-screen")
+      assert frame, screen
+      assert_equal title, frame.at_css("[data-fp-screen]")["data-title"]
+      refute_includes frame.text, subtitle
+    end
+
+    schedule_id = screen_modal_id(parent_recording, "schedule")
+    get schedule_path_for(parent_recording), headers: { "Turbo-Frame" => "#{schedule_id}-screen" }
+    assert_includes response.body, "data-controller=\"publishable-schedule\""
+    assert_includes response.body, "Never"
+  end
+
+  test "a view-only frame request is forbidden and hides the draft" do
+    parent_recording = unpublished_article(title: "Quiet draft")
+    viewer = person_with_role(parent_recording, email: "publishables-modal-viewer@example.com", role: :view)
+    modal_id = screen_modal_id(parent_recording, "schedule")
+    sign_in viewer
+
+    get schedule_path_for(parent_recording)
+    assert_response :forbidden
+
+    get schedule_path_for(parent_recording), headers: { "Turbo-Frame" => "#{modal_id}-screen" }
+
+    assert_response :forbidden
+    refute_includes response.body, "Quiet draft"
+    refute_includes response.body, "publishable[publish_at]"
+    refute_includes response.body, "publishable[slug]"
+    assert_nil parent_recording.reload.publishable_child_recording
+  end
+
+  test "a modal schedule save closes the modal and matches a page save" do
+    page_parent = build_publishable_parent(title: "Page schedule")
+    modal_parent = build_publishable_parent(title: "Modal schedule")
+    publish_at = 2.days.from_now.utc.strftime("%Y-%m-%dT%H:%M")
+    attributes = { publish_at: publish_at, time_zone: "UTC" }
+
+    patch recording_studio_publishable.publishable_path(recording_id: page_parent.id), params: {
+      section: "schedule",
+      publishable: attributes
+    }
+    page_publishable = page_parent.reload.current_publishable
+
+    modal_id = screen_modal_id(modal_parent, "schedule")
+    patch recording_studio_publishable.publishable_path(recording_id: modal_parent.id),
+          params: { section: "schedule", publishable: attributes },
+          headers: { "Turbo-Frame" => "#{modal_id}-screen" }
+
+    assert_response :success
+    assert_equal "text/vnd.turbo-stream.html", response.media_type
+    assert_includes response.body, %(action="flat_pack_modal_close")
+    assert_includes response.body, %(target="#{modal_id}")
+    assert_includes response.body, "Saved."
+    state_target = RecordingStudioPublishable::QuickActions::Presenter.targets_selector(modal_parent, :state)
+    menu_target = RecordingStudioPublishable::QuickActions::Presenter.targets_selector(modal_parent, :menu_items)
+    assert_includes response.body, %(targets="#{state_target}")
+    assert_includes response.body, %(targets="#{menu_target}")
+
+    modal_publishable = modal_parent.reload.current_publishable
+    assert_equal page_publishable.status, modal_publishable.status
+    assert_equal page_publishable.time_zone, modal_publishable.time_zone
+    assert_in_delta page_publishable.publish_at.to_f, modal_publishable.publish_at.to_f, 1
+    assert modal_publishable.scheduled_for_future?
+  end
+
+  test "a modal save with an invalid time returns the screen" do
+    parent_recording = build_publishable_parent(title: "Broken schedule")
+    modal_id = screen_modal_id(parent_recording, "schedule")
+
+    patch recording_studio_publishable.publishable_path(recording_id: parent_recording.id),
+          params: { section: "schedule", publishable: { publish_at: "nope", time_zone: "UTC" } },
+          headers: { "Turbo-Frame" => "#{modal_id}-screen" }
+
+    assert_response :unprocessable_entity
+    frame = Nokogiri::HTML(response.body).at_css("turbo-frame##{modal_id}-screen")
+    assert frame
+    assert_includes frame.text, "Publish at is invalid"
+    assert_nil parent_recording.reload.current_publishable&.publish_at
+  end
+
+  test "a forged modal frame does not change a page save when modals are off" do
+    parent_recording = build_publishable_parent(title: "Still a page")
+    RecordingStudioPublishable.configuration.screens_in_modal = false
+    modal_id = screen_modal_id(parent_recording, "schedule")
+
+    publish_at = 2.days.from_now.utc.strftime("%Y-%m-%dT%H:%M")
+    patch recording_studio_publishable.publishable_path(recording_id: parent_recording.id),
+          params: { section: "schedule", publishable: { publish_at: publish_at, time_zone: "UTC" } },
+          headers: { "Turbo-Frame" => "#{modal_id}-screen" }
+
+    assert_redirected_to schedule_path_for(parent_recording)
+  ensure
+    RecordingStudioPublishable.configuration.screens_in_modal = true
+  end
+
   test "schedule page redirects to the hub when scheduling is off" do
     parent_recording = build_publishable_parent(title: "Spring Release Notes")
 
@@ -1038,6 +1182,11 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def screen_modal_id(parent_recording, screen, renderer: "dropdown")
+    wrapper = RecordingStudioPublishable::QuickActions::Presenter.wrapper_id(parent_recording)
+    "#{wrapper}-#{renderer}-#{screen}"
+  end
 
   def edit_path_for(parent_recording)
     recording_studio_publishable.edit_recording_publishable_path(recording_id: parent_recording.id)

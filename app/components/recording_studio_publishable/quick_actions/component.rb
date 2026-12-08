@@ -65,6 +65,21 @@ module RecordingStudioPublishable
         )
       end
 
+      def screen_modals
+        return unless RecordingStudioPublishable.configuration.screens_in_modal?
+
+        safe_join(presenter.modal_screens.map { |screen| screen_modal(screen) })
+      end
+
+      def screen_modal(screen)
+        render FlatPack::Modal::Component.new(
+          id: presenter.modal_id_for(screen),
+          title: RecordingStudioPublishable::Copy.t("jobs.#{screen}.title"),
+          navigable: true,
+          src: presenter.screen_path(screen)
+        )
+      end
+
       private
 
       def trigger_attributes

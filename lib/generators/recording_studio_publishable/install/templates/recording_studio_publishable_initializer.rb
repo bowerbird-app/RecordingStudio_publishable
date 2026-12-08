@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
 RecordingStudioPublishable.configure do |config|
+  # Open Schedule, SEO, and Social in Flatpack navigable modals from the publish
+  # control. False keeps those screens as full pages, including their links.
+  # Requires Flatpack 0.2.27 or later. A save inside a modal closes it.
+  # config.screens_in_modal = false
+
   # Use a host-app resolver that returns the current actor used for publishable management.
   # config.current_actor_resolver = ->(controller:) { Current.actor || controller.current_user }
 

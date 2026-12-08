@@ -22,7 +22,8 @@ module RecordingStudioPublishable
                   :quick_actions_button_class,
                   :quick_actions_menu_class,
                   :warnings_for
-    attr_reader :public_path_configs, :public_renderer_configs, :quick_actions_states, :layout, :share_button
+    attr_reader :public_path_configs, :public_renderer_configs, :quick_actions_states, :layout, :share_button,
+                :screens_in_modal
 
     def initialize
       @current_actor_resolver = method(:default_current_actor_resolver)
@@ -39,6 +40,16 @@ module RecordingStudioPublishable
 
     def layout=(value)
       @layout = RecordingStudio::Layout.accept(value)
+    end
+
+    def screens_in_modal=(value)
+      raise ArgumentError, "screens_in_modal must be true or false" unless [true, false].include?(value)
+
+      @screens_in_modal = value
+    end
+
+    def screens_in_modal?
+      @screens_in_modal == true
     end
 
     def to_h
@@ -188,6 +199,7 @@ module RecordingStudioPublishable
     def assign_view_defaults
       assign_quick_actions_defaults
       @share_button = {}.freeze
+      @screens_in_modal = false
     end
 
     def assign_quick_actions_defaults

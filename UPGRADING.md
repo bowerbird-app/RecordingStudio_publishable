@@ -1,5 +1,19 @@
 # Upgrading
 
+## 1.8.0 — Publish screens in modals
+
+Install `recording_studio_publishable` 1.8.0. No migration.
+
+Install Flatpack 0.2.27 or later and reload its JavaScript. There is no CSS change and no `flat_pack:install` step.
+
+`config.screens_in_modal` defaults to `false`. Schedule, SEO, and Social stay full pages, and the publish control still links to them.
+
+Set `config.screens_in_modal = true` and those three rows open Flatpack navigable modals. The modals are rendered with the publish control, so the host layout does not change. A direct visit to the same URL is still the full page. A save inside the modal closes it, shows a toast, and updates the status and the publish control on the page. An invalid save stays in the modal with the error. The schedule screen still sets the browser time zone and the Never placeholder from `publishable_schedule_controller`, including when that screen loads inside the modal.
+
+`config/importmap.rb` already preloads `controllers/publishable_schedule_controller` on the `application` entry. Another entry, such as `landing`, keeps the pin and does not modulepreload it.
+
+Compare [v1.7.5...v1.8.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.5...v1.8.0).
+
 ## 1.7.5 — Draft preview without a publishable child
 
 Install `recording_studio_publishable` 1.7.5. No migration.

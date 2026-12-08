@@ -204,6 +204,17 @@ class ConfigurationTest < Minitest::Test
     assert_equal "/workspace/42", result
   end
 
+  def test_screens_in_modal_defaults_to_false
+    configuration = RecordingStudioPublishable::Configuration.new
+
+    refute configuration.screens_in_modal?
+    configuration.screens_in_modal = true
+    assert configuration.screens_in_modal?
+
+    error = assert_raises(ArgumentError) { configuration.screens_in_modal = "yes" }
+    assert_includes error.message, "true or false"
+  end
+
   def test_quick_actions_states_normalize_string_keys
     RecordingStudioPublishable.configuration.quick_actions_button_class = "config-publish-button"
     RecordingStudioPublishable.configuration.quick_actions_menu_class = "config-publish-menu"
