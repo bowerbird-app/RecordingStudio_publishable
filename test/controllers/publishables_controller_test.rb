@@ -676,6 +676,29 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     refute_includes response.body, "Select social image"
   end
 
+  test "schedule page wires the schedule controller and has no inline script" do
+    parent_recording = build_publishable_parent(title: "Spring Release Notes")
+
+    get recording_studio_publishable.schedule_recording_publishable_path(recording_id: parent_recording.id)
+
+    assert_response :success
+    schedule = Nokogiri::HTML(response.body).at_css("[data-controller='publishable-schedule']")
+    assert schedule
+    assert_equal "Never", schedule["data-publishable-schedule-never-label-value"]
+    assert_empty schedule.css("script")
+
+    unpublish = schedule.at_css('input[name="publishable[unpublish_at]"]')
+    assert_equal "unpublishAt", unpublish["data-publishable-schedule-target"]
+    assert_equal "datetime-local", unpublish["type"]
+
+    time_zone = schedule.at_css('select[name="publishable[time_zone]"]')
+    assert_equal "timeZone", time_zone["data-publishable-schedule-target"]
+
+    refute_includes response.body, "<script>"
+    refute_includes response.body, "initializePublishableTimeZoneDefault"
+    refute_includes response.body, "initializeUnpublishNeverDisplay"
+  end
+
   test "search page has listing fields and not times or social image" do
     parent_recording = build_publishable_parent(title: "Spring Release Notes")
 

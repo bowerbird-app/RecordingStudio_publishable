@@ -6,6 +6,7 @@ class PublishableImportmapPreloadTest < ActiveSupport::TestCase
   CONTROLLER_PINS = %w[
     controllers/publishable_share_controller
     controllers/publishable_quick_actions_controller
+    controllers/publishable_schedule_controller
   ].freeze
 
   test "application entry preloads publishable controllers and landing does not" do

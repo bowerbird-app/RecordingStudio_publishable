@@ -114,6 +114,7 @@ class CustomerI18nTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Publier le"
     assert_includes response.body, "Fuseau horaire"
     assert_includes response.body, "Enregistrer"
+    assert_includes response.body, 'data-publishable-schedule-never-label-value="Jamais"'
     refute_includes response.body, "Time zone"
     assert_no_language_selector
 
