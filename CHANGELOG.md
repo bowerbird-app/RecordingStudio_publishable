@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.6] - 2026-12-08
+
+### Changed
+- The schedule screen reads the browser time zone and shows the empty unpublish placeholder in `publishable_schedule_controller`. The schedule view no longer has an inline script.
+
+### Upgrade notes
+- Bump to `1.7.6`. No migration. No host change is needed beyond the gem's importmap pin, which `config/importmap.rb` already preloads on the `application` entry.
+- Compare [v1.7.5...v1.7.6](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.5...v1.7.6).
+
 ## [1.7.5] - 2026-12-08
 
 ### Fixed

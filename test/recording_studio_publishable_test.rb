@@ -8,9 +8,13 @@ class RecordingStudioPublishableTest < Minitest::Test
 
     upgrading = File.read(File.expand_path("../UPGRADING.md", __dir__))
 
-    assert_equal "1.7.5", ::RecordingStudioPublishable::VERSION
-    assert_includes upgrading, "## 1.7.5"
+    assert_equal "1.7.6", ::RecordingStudioPublishable::VERSION
+    assert_includes upgrading, "## 1.7.6"
     assert_includes upgrading, "No migration."
+    assert_includes changelog, "## [1.7.6]"
+    assert_includes changelog, "Bump to `1.7.6`."
+    assert_includes changelog, "compare/v1.7.5...v1.7.6"
+    assert_includes changelog, "importmap pin"
     assert_includes changelog, "## [1.7.5]"
     assert_includes changelog, "Bump to `1.7.5`."
     assert_includes changelog, "compare/v1.7.4...v1.7.5"

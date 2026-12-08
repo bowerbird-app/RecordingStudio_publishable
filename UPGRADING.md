@@ -1,5 +1,15 @@
 # Upgrading
 
+## 1.7.6 — Schedule screen controller
+
+Install `recording_studio_publishable` 1.7.6. No migration.
+
+The schedule screen sets an empty time zone from the browser and shows the translated Never placeholder on an empty unpublish field. That behavior lives in `publishable_schedule_controller`. The schedule view has no inline script, so the same behavior runs when the screen is loaded inside a Turbo Frame.
+
+No host change is needed beyond the gem's importmap pin. `config/importmap.rb` already preloads `controllers/publishable_schedule_controller` on the `application` entry. Another entry, such as `landing`, keeps the pin and does not modulepreload it.
+
+Compare [v1.7.5...v1.7.6](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.5...v1.7.6).
+
 ## 1.7.5 — Draft preview without a publishable child
 
 Install `recording_studio_publishable` 1.7.5. No migration.
