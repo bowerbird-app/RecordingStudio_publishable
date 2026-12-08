@@ -1,5 +1,15 @@
 # Upgrading
 
+## 1.7.5 — Draft preview without a publishable child
+
+Install `recording_studio_publishable` 1.7.5. No migration.
+
+Preview of a recording that already has a publishable child is unchanged. People who can view it, including a view-only person, still see the draft, scheduled, or live page. Signed-out visitors still get 404.
+
+A recording with no publishable child renders that same preview page for an owner, an editor, or an admin. A view-only person gets 404. The preview request does not create a publishable child or any other row.
+
+Compare [v1.7.4...v1.7.5](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.4...v1.7.5).
+
 ## 1.7.4 — Shared publishable reads
 
 Install `recording_studio_publishable` 1.7.4. No migration.

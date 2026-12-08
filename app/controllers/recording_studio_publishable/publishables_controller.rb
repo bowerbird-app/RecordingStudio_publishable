@@ -33,7 +33,7 @@ module RecordingStudioPublishable
     def preview
       return private_not_found unless preview_authorized?
 
-      publishable_recording = @parent_recording.publishable_child_recording
+      publishable_recording = recording_to_preview
       return private_not_found if publishable_recording.blank?
 
       render_public_publishable_page(publishable_recording, preview: true)
@@ -227,6 +227,24 @@ module RecordingStudioPublishable
       )
     end
 
+    # A saved publishable child keeps the preview gate above. With no child, the
+    # draft still renders, and only for people who pass the management authorizer.
+    def recording_to_preview
+      child = @parent_recording.publishable_child_recording
+      return child if child.present?
+      return unless management_authorized?
+
+      PreviewDraft.for(@parent_recording)
+    end
+
+    def management_authorized?
+      RecordingStudioPublishable.configuration.authorize_management?(
+        recording: @parent_recording,
+        actor: current_publishable_actor,
+        controller: self
+      )
+    end
+
     def management_close_url
       RecordingStudioPublishable.configuration.management_close_url_for(
         controller: self,
@@ -409,5 +427,30 @@ module RecordingStudioPublishable
     def publish_job_path(job)
       public_send(RecordingStudioPublishable::PublishJobs.path_method(job), recording_id: @parent_recording.id)
     end
+
+    # Unsaved stand-in so the public template can render. Nothing is inserted.
+    class PreviewDraft
+      def self.for(parent_recording)
+        publishable = RecordingStudioPublishable::Publishable.new(status: :draft)
+        publishable.readonly!
+        new(publishable, parent_recording)
+      end
+
+      def initialize(recordable, parent_recording)
+        @recordable = recordable
+        @parent_recording = parent_recording
+      end
+
+      attr_reader :recordable, :parent_recording
+
+      def id
+        nil
+      end
+
+      def blank?
+        false
+      end
+    end
+    private_constant :PreviewDraft
   end
 end
