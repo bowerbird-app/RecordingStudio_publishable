@@ -226,16 +226,18 @@ module RecordingStudioPublishable
         publish_page("sitemap-#{count}-#{index}", status: "published", slug: "sitemap-#{count}-#{index}")
       end
       Reads.clear!
-      count_queries do
-        recordables = Page.indexable.where(id: entries.map { |entry| entry[:page].id }).to_a
-        recordings = recordings_for(recordables)
-        recordables.each do |recordable|
-          recordable.indexable_url
-          recordable.current_publishable_for_index
-        end
-        recordings.each_value do |recording|
-          recording.currently_published?
-          recording.publishable_public_path
+      during_one_publish_second do
+        count_queries do
+          recordables = Page.indexable.where(id: entries.map { |entry| entry[:page].id }).to_a
+          recordings = recordings_for(recordables)
+          recordables.each do |recordable|
+            recordable.indexable_url
+            recordable.current_publishable_for_index
+          end
+          recordings.each_value do |recording|
+            recording.currently_published?
+            recording.publishable_public_path
+          end
         end
       end
     end
@@ -252,18 +254,27 @@ module RecordingStudioPublishable
       end
       ids = ([center] + kits).map { |entry| entry[:recording].id }
       Reads.clear!
-      count_queries do
-        loaded = RecordingStudio::Recording.where(id: ids).includes(:recordable).to_a
-        loaded.each do |recording|
-          4.times do
-            recording.publishable_public_path
-            recording.currently_published?
+      during_one_publish_second do
+        count_queries do
+          loaded = RecordingStudio::Recording.where(id: ids).includes(:recordable).to_a
+          loaded.each do |recording|
+            4.times do
+              recording.publishable_public_path
+              recording.currently_published?
+            end
+            recording.current_publishable
+            recording.recordable.published_url
+            recording.recordable.published? if recording.equal?(loaded.first)
           end
-          recording.current_publishable
-          recording.recordable.published_url
-          recording.recordable.published? if recording.equal?(loaded.first)
         end
       end
+    end
+
+    # Membership notes last for one wall-clock second. Hold this instant still,
+    # microseconds included, so a slow count stays one query and a row published
+    # during this second is not treated as future.
+    def during_one_publish_second(&)
+      travel_to(Time.current, with_usec: true, &)
     end
 
     def recordings_for(recordables)
