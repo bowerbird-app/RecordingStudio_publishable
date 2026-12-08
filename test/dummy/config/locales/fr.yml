@@ -151,6 +151,7 @@ fr:
         character_count: "%{count} / %{limit} caractères"
       flashes:
         save_failed: Impossible d’enregistrer.
+        saved: Enregistré.
         update_failed: Impossible de mettre à jour cette page.
         not_found: Page introuvable
         status_updated: État de publication mis à jour

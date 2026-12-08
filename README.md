@@ -21,7 +21,7 @@ Trashable is optional. Publishable does not depend on it. Publish queries use `R
 
 Requires PostgreSQL 16+.
 
-Add the gems to your host app. This addon requires Recording Studio 7.0 or newer (below 8), Recording Studio API 0.24 or newer (below 1), Flatpack 0.1.341 or newer, and ViewComponent 4.14 or newer (below 5):
+Add the gems to your host app. This addon requires Recording Studio 7.0 or newer (below 8), Recording Studio API 0.24 or newer (below 1), Flatpack 0.2.27 or newer, and ViewComponent 4.14 or newer (below 5):
 
 ```ruby
 gem "recording_studio"
@@ -297,6 +297,16 @@ RecordingStudioPublishable.configure do |config|
 end
 ```
 
+`config.screens_in_modal` defaults to `false`. Schedule, SEO, and Social stay full pages, and the publish control links to them.
+
+Set it to `true` and those three rows open Flatpack navigable modals. The modals render with the publish control, dropdown and list, so the host layout stays as it is. A direct visit to the same URL is still the full page. A save inside the modal closes it, shows "Saved.", and updates the status and the publish control. An invalid save stays in the modal with the error. This needs Flatpack 0.2.27 or later. The schedule screen still reads the browser time zone and the Never placeholder inside the modal.
+
+```ruby
+RecordingStudioPublishable.configure do |config|
+  config.screens_in_modal = true
+end
+```
+
 `EditButtonComponent` merges a host `class:` the same way:
 
 ```erb
@@ -552,7 +562,7 @@ Add [Recording Studio Internationalization](https://github.com/bowerbird-app/Rec
 
 ## Dummy app
 
-The dummy host at `test/dummy` pins Recording Studio `~> 7.8` (`v7.8.0`), Accessible `~> 0.58` (`v0.58.0`) (Trashable `~> 1.3` query-only, `require: false`), API `~> 1.21` (`v1.21.2`), Admin `~> 2.20` (`v2.20.0`), Metrics `~> 0.10` (`require: false`), Flatpack `~> 0.2` (`v0.2.0`), Attachable `~> 0.34` (`v0.34.0`), dummy-only Root Switchable `~> 0.17` (`v0.17.0`) (with Cache `~> 0.8`), and dummy-only Recording Studio Internationalization `v0.3.1`. API and Admin also need Logs `~> 0.9`, Moveable `~> 6.1`, and Icons `~> 0.5`. Those three are not on RubyGems, so the dummy Gemfile names their GitHub tags. Admin, Trashable, and Internationalization are dummy-only. The gemspec requires Recording Studio `>= 7.0`, `< 8.0`, Recording Studio API `>= 1.1`, `< 2.0`, Flatpack `>= 0.1.341`, and ViewComponent `>= 4.14`, `< 5`. It does not depend on Accessible or Trashable. Development and the dummy pin Recording Studio `~> 7.8`. API 1.1 requires Recording Studio `7.1.0` or newer. Recording Studio 6.5 denies a write unless `config.authorize_write` is set. The dummy sets `config.allow_unauthorized_writes` so the test host keeps the previous open writes. Recording Studio 6.9 stores `root_recording_id` on events. The dummy copies migration `20261114090000_add_root_recording_id_to_recording_studio_events`. Internationalization `v0.1.2` required `recording_studio` `~> 4.2`. Dummy tests still switch English and French, so the dummy pins `v0.3.1` (`>= 7.0`, `< 8`) instead. Dummy Accessible uses string roles and the 0.8–0.14 migrations (depends-on recording, invitations, role as string, access constraints, access rules). Grants go through `bootstrap_owner_access!` and `grant_access`. Attachable `v0.23.0` keeps attachment migrations through presentation fields and `root_recording_id`. Image libraries and placements left Attachable in 0.18.0, so the dummy does not register `Library` or `Placement`. Dummy offers English and French. The language selector sits in the top nav on the dummy's own screens, to the left of the workspace switcher. Publish, success, preview, and public screens omit it. French keys live in `test/dummy/config/locales/fr.yml`. The engine does not ship French.
+The dummy host at `test/dummy` pins Recording Studio `~> 7.8` (`v7.8.0`), Accessible `~> 0.58` (`v0.58.0`) (Trashable `~> 1.3` query-only, `require: false`), API `~> 1.21` (`v1.21.2`), Admin `~> 2.20` (`v2.20.0`), Metrics `~> 0.10` (`require: false`), Flatpack `~> 0.2` (`v0.2.27`), Attachable `~> 0.34` (`v0.34.0`), dummy-only Root Switchable `~> 0.17` (`v0.17.0`) (with Cache `~> 0.8`), and dummy-only Recording Studio Internationalization `v0.3.1`. API and Admin also need Logs `~> 0.9`, Moveable `~> 6.1`, and Icons `~> 0.5`. Those three are not on RubyGems, so the dummy Gemfile names their GitHub tags. Admin, Trashable, and Internationalization are dummy-only. The gemspec requires Recording Studio `>= 7.0`, `< 8.0`, Recording Studio API `>= 1.1`, `< 2.0`, Flatpack `>= 0.2.27`, and ViewComponent `>= 4.14`, `< 5`. It does not depend on Accessible or Trashable. Development and the dummy pin Recording Studio `~> 7.8`. API 1.1 requires Recording Studio `7.1.0` or newer. Recording Studio 6.5 denies a write unless `config.authorize_write` is set. The dummy sets `config.allow_unauthorized_writes` so the test host keeps the previous open writes. Recording Studio 6.9 stores `root_recording_id` on events. The dummy copies migration `20261114090000_add_root_recording_id_to_recording_studio_events`. Internationalization `v0.1.2` required `recording_studio` `~> 4.2`. Dummy tests still switch English and French, so the dummy pins `v0.3.1` (`>= 7.0`, `< 8`) instead. Dummy Accessible uses string roles and the 0.8–0.14 migrations (depends-on recording, invitations, role as string, access constraints, access rules). Grants go through `bootstrap_owner_access!` and `grant_access`. Attachable `v0.23.0` keeps attachment migrations through presentation fields and `root_recording_id`. Image libraries and placements left Attachable in 0.18.0, so the dummy does not register `Library` or `Placement`. Dummy offers English and French. The language selector sits in the top nav on the dummy's own screens, to the left of the workspace switcher. Publish, success, preview, and public screens omit it. French keys live in `test/dummy/config/locales/fr.yml`. The engine does not ship French.
 
 Dummy credentials (`test/dummy/config/credentials.yml.enc`) are encrypted with the shared RecordingStudio_* development master key. Set `RAILS_MASTER_KEY` or put that key in `test/dummy/config/master.key` (gitignored). Keep the encrypted file; do not generate a per-repo dummy key.
 

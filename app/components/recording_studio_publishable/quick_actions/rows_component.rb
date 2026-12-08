@@ -43,6 +43,10 @@ module RecordingStudioPublishable
         )
       end
 
+      def modal_trigger?(row)
+        row.data.is_a?(Hash) && row.data[:modal_id].present?
+      end
+
       def link_options(row)
         options = { class: item_classes, role: "menuitem" }
         options[:target] = row.target if row.target.present?

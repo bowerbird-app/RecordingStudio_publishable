@@ -1,4 +1,7 @@
-<%= render "job_nav" %>
+<%= render layout: "screen_frame" do %>
+<% if publishable_screen_modal_id.blank? %>
+  <%= render "job_nav" %>
+<% end %>
 
 <div class="flex w-full max-w-xl flex-col gap-6" data-controller="publishable-schedule" data-publishable-schedule-never-label-value="<%= publishable_t("form.never") %>">
   <%= form_with model: @publishable, url: publishable_path(recording_id: @parent_recording.id), method: :patch, class: "space-y-4", html: { novalidate: true } do |_form| %>
@@ -21,3 +24,4 @@
     <%= render FlatPack::Button::Component.new(text: publishable_t("form.save"), style: :primary, size: :md, type: "submit") %>
   <% end %>
 </div>
+<% end %>

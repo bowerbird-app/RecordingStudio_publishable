@@ -24,6 +24,14 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
     sign_in @user
     @root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Quick actions workspace"))
     grant_edit_access!(@root)
+    @screens_in_modal = RecordingStudioPublishable.configuration.screens_in_modal
+    RecordingStudioPublishable.configuration.screens_in_modal = false
+  end
+
+  teardown do
+    return unless [true, false].include?(@screens_in_modal)
+
+    RecordingStudioPublishable.configuration.screens_in_modal = @screens_in_modal
   end
 
   test "draft dropdown names the state and offers publish now and schedule" do
@@ -389,6 +397,18 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
     assert_includes error.message, "neon"
   end
 
+  test "screens in modal render lazy navigable modals and row triggers" do
+    recording = draft_recording("Modal controls page", "modal-controls")
+    RecordingStudioPublishable.configuration.screens_in_modal = true
+    dropdown = Nokogiri::HTML(render_quick_actions(recording, name: "standalone"))
+    list_component = RecordingStudioPublishable::QuickActions::ListComponent.new(recording: recording, name: "menu")
+    list = Nokogiri::HTML(ApplicationController.render(list_component, layout: false))
+
+    assert_modal_triggers(dropdown, recording, renderer: "dropdown", name: "standalone")
+    assert_modal_triggers(list, recording, renderer: "list", name: "menu")
+    assert_empty dropdown.css("a").map { |link| link.text.squish } & %w[Schedule SEO Social]
+  end
+
   private
 
   def assert_list_collapse(wrapper, title:, icon:, variant: :outline)
@@ -477,6 +497,39 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
                       recording_studio_publishable.preview_recording_publishable_path(recording_id: recording.id)
       refute_includes link["href"], "preview="
     end
+  end
+
+  def assert_modal_triggers(document, recording, renderer:, name:)
+    presenter = RecordingStudioPublishable::QuickActions::Presenter
+    wrapper = presenter.wrapper_id(recording, name: name)
+    %w[schedule search social].each do |screen|
+      modal_id = "#{wrapper}-#{renderer}-#{screen}"
+      modal = document.at_css("##{modal_id}")
+      assert modal, "missing modal #{modal_id}"
+      assert_equal "flat-pack--modal flat-pack--navigable", modal["data-controller"]
+      frame = modal.at_css("turbo-frame")
+      assert_equal "#{modal_id}-screen", frame["id"]
+      assert_equal "lazy", frame["loading"]
+      assert_includes frame["src"], send("#{screen}_path_for", recording)
+      trigger = document.at_css("[data-modal-id='#{modal_id}']")
+      assert trigger
+      assert_equal "button", trigger.name
+      refute trigger["href"]
+    end
+    refute_includes document.to_html, 'name="publishable[publish_at]"'
+    refute_includes document.to_html, 'name="publishable[slug]"'
+  end
+
+  def schedule_path_for(recording)
+    recording_studio_publishable.schedule_recording_publishable_path(recording_id: recording.id)
+  end
+
+  def search_path_for(recording)
+    recording_studio_publishable.search_recording_publishable_path(recording_id: recording.id)
+  end
+
+  def social_path_for(recording)
+    recording_studio_publishable.social_recording_publishable_path(recording_id: recording.id)
   end
 
   def assert_footer_job_links(section, recording)

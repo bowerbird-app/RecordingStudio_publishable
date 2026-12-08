@@ -1,14 +1,18 @@
 # Upgrading
 
-## 1.7.6 — Schedule screen controller
+## 1.8.0 — Publish screens in modals
 
-Install `recording_studio_publishable` 1.7.6. No migration.
+Install `recording_studio_publishable` 1.8.0. No migration.
 
-The schedule screen sets an empty time zone from the browser and shows the translated Never placeholder on an empty unpublish field. That behavior lives in `publishable_schedule_controller`. The schedule view has no inline script, so the same behavior runs when the screen is loaded inside a Turbo Frame.
+Install Flatpack 0.2.27 or later and reload its JavaScript. There is no CSS change and no `flat_pack:install` step.
 
-No host change is needed beyond the gem's importmap pin. `config/importmap.rb` already preloads `controllers/publishable_schedule_controller` on the `application` entry. Another entry, such as `landing`, keeps the pin and does not modulepreload it.
+`config.screens_in_modal` defaults to `false`. Schedule, SEO, and Social stay full pages, and the publish control still links to them.
 
-Compare [v1.7.5...v1.7.6](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.5...v1.7.6).
+Set `config.screens_in_modal = true` and those three rows open Flatpack navigable modals. The modals are rendered with the publish control, so the host layout does not change. A direct visit to the same URL is still the full page. A save inside the modal closes it, shows a toast, and updates the status and the publish control on the page. An invalid save stays in the modal with the error. The schedule screen still sets the browser time zone and the Never placeholder from `publishable_schedule_controller`, including when that screen loads inside the modal.
+
+`config/importmap.rb` already preloads `controllers/publishable_schedule_controller` on the `application` entry. Another entry, such as `landing`, keeps the pin and does not modulepreload it.
+
+Compare [v1.7.5...v1.8.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.5...v1.8.0).
 
 ## 1.7.5 — Draft preview without a publishable child
 

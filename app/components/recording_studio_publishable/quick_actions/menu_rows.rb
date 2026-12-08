@@ -34,7 +34,7 @@ module RecordingStudioPublishable
         text = Copy.t(schedule_label(action_name))
         return form_row(text, action[:icon], transition_path(action[:transition])) if action[:transition]
 
-        link_row(text, action[:icon], job_path(:schedule))
+        link_row(text, action[:icon], job_path(:schedule), **screen_trigger(:schedule))
       end
 
       def schedule_label(action_name)
@@ -52,7 +52,13 @@ module RecordingStudioPublishable
       end
 
       def job_row(route_key, icon_name, label_key)
-        link_row(Copy.t("actions.#{label_key}"), icon_name, job_path(route_key))
+        link_row(Copy.t("actions.#{label_key}"), icon_name, job_path(route_key), **screen_trigger(route_key))
+      end
+
+      def screen_trigger(screen)
+        return {} unless RecordingStudioPublishable.configuration.screens_in_modal?
+
+        { data: { modal_id: presenter.modal_id_for(screen) } }
       end
 
       def form_row(text, icon_name, href)

@@ -10,7 +10,10 @@
   end
 end %>
 
-<%= render "job_nav" %>
+<%= render layout: "screen_frame" do %>
+<% if publishable_screen_modal_id.blank? %>
+  <%= render "job_nav" %>
+<% end %>
 
 <div
   class="flex w-full max-w-xl flex-col gap-6"
@@ -143,3 +146,4 @@ end %>
     }
   });
 </script>
+<% end %>

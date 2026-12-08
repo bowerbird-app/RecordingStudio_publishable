@@ -9,7 +9,10 @@ gemspec
 gem "recording_studio", "~> 7.8", github: "bowerbird-app/RecordingStudio", tag: "v7.8.0"
 
 gem "devise"
-gem "flat_pack", "~> 0.2", github: "bowerbird-app/flatpack", tag: "v0.2.0"
+gem "flat_pack", "~> 0.2", github: "bowerbird-app/flatpack", tag: "v0.2.27"
+# Engine tests boot the dummy from this bundle. The dummy Gemfile already has
+# turbo-rails. The modal save stream uses its tag builder.
+gem "turbo-rails"
 gem "pg", "~> 1.1"
 gem "puma"
 gem "sprockets-rails"

@@ -101,6 +101,12 @@ module RecordingStudioPublishable
         RecordingStudioPublishable.configuration.schedule_enabled_for(recording.recordable_type)
       end
 
+      def modal_screens = schedule_enabled? ? %i[schedule search social] : %i[search social]
+
+      def modal_id_for(screen) = ScreenModal.modal_id(wrapper_id: wrapper_id, renderer: renderer, screen: screen)
+
+      def screen_path(screen) = job_path(screen)
+
       private
 
       def scheduled_trigger_text
