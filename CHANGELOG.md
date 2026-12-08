@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.5] - 2026-12-08
+
+### Fixed
+- Preview of a recording with no publishable child renders the draft page for an owner, an editor, or an admin. A view-only person and a signed-out visitor get 404. The preview request does not create a publishable child. Previews of recordings that already have a publishable child stay the same.
+
+### Upgrade notes
+- Bump to `1.7.5`. No migration. A never-published recording, including a duplicate that skipped the publishable child, opens the draft preview for people who can edit it. View-only access still gets 404 on that preview.
+- Compare [v1.7.4...v1.7.5](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.7.4...v1.7.5).
+
 ## [1.7.4] - 2026-12-07
 
 ### Fixed

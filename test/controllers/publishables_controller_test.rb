@@ -162,20 +162,51 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Preview"
   end
 
-  test "preview does not create a publishable child" do
-    root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Preview workspace"))
-    parent_recording = RecordingStudio::Recording.create!(
-      recordable: Article.create!(title: "No child yet"),
-      parent_recording: root
-    )
-    grant_edit_access!(root)
+  test "owner preview of a never-published recording renders the draft" do
+    parent_recording = unpublished_article(title: "Owner draft")
 
-    assert_nil parent_recording.publishable_child_recording
+    assert_preview_creates_no_records(parent_recording) do
+      assert_response :success
+      assert_draft_preview(parent_recording)
+    end
+  end
 
-    get recording_studio_publishable.preview_recording_publishable_path(recording_id: parent_recording.id)
+  test "editor preview of a never-published recording renders the draft" do
+    parent_recording = unpublished_article(title: "Editor draft")
+    sign_in person_with_role(parent_recording, email: "publishables-draft-editor@example.com", role: :edit)
 
-    assert_response :not_found
-    assert_nil parent_recording.reload.publishable_child_recording
+    assert_preview_creates_no_records(parent_recording) do
+      assert_response :success
+      assert_draft_preview(parent_recording)
+    end
+  end
+
+  test "admin preview of a never-published recording renders the draft" do
+    parent_recording = unpublished_article(title: "Admin draft")
+    sign_in person_with_role(parent_recording, email: "publishables-draft-admin@example.com", role: :admin)
+
+    assert_preview_creates_no_records(parent_recording) do
+      assert_response :success
+      assert_draft_preview(parent_recording)
+    end
+  end
+
+  test "view-only preview of a never-published recording is not found" do
+    parent_recording = unpublished_article(title: "View only draft")
+    sign_in person_with_role(parent_recording, email: "publishables-draft-viewer@example.com", role: :view)
+
+    assert_preview_creates_no_records(parent_recording) do
+      assert_response :not_found
+    end
+  end
+
+  test "signed-out preview of a never-published recording is not found" do
+    parent_recording = unpublished_article(title: "Signed out draft")
+    sign_out @user
+
+    assert_preview_creates_no_records(parent_recording) do
+      assert_response :not_found
+    end
   end
 
   test "json publish omits warnings when nothing is registered" do
@@ -1081,5 +1112,60 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
       actor: @user
     )
     result.respond_to?(:value!) ? result.value! : result
+  end
+
+  def unpublished_article(title:)
+    root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "#{title} workspace"))
+    parent_recording = RecordingStudio::Recording.create!(
+      recordable: Article.create!(title: title),
+      parent_recording: root
+    )
+    grant_edit_access!(root)
+    assert_nil parent_recording.publishable_child_recording
+    parent_recording
+  end
+
+  def person_with_role(parent_recording, email:, role:)
+    person = User.find_or_create_by!(email: email) do |user|
+      user.password = TEST_PASSWORD
+      user.password_confirmation = TEST_PASSWORD
+    end
+    result = RecordingStudioAccessible.grant_access(
+      recording: parent_recording.root_recording,
+      actor: person,
+      role: role,
+      manager_actor: @user
+    )
+    result.respond_to?(:value!) ? result.value! : result
+    person
+  end
+
+  def assert_preview_creates_no_records(parent_recording)
+    before = database_row_counts
+
+    get preview_path_for(parent_recording)
+
+    yield
+    assert_nil parent_recording.reload.publishable_child_recording
+    assert_equal before, database_row_counts
+  end
+
+  def assert_draft_preview(parent_recording)
+    assert_includes response.body, parent_recording.recordable.title
+    assert_includes response.body, "Rendered through:"
+    assert_includes response.body, '<meta name="robots" content="noindex,nofollow">'
+    assert_includes response.body, "Preview"
+    refute_includes response.body, '<link rel="canonical"'
+  end
+
+  def database_row_counts
+    connection = ActiveRecord::Base.connection
+    skipped = %w[schema_migrations ar_internal_metadata]
+    connection.tables.sort.each_with_object({}) do |table, counts|
+      next if skipped.include?(table)
+
+      quoted = connection.quote_table_name(table)
+      counts[table] = connection.select_value("SELECT COUNT(*) FROM #{quoted}").to_i
+    end
   end
 end

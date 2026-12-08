@@ -303,7 +303,11 @@ end
 <%= render RecordingStudioPublishable::EditButtonComponent.new(recording: page_recording, class: "uppercase") %>
 ```
 
-Preview is for drafts and scheduled pages. It opens in a new tab for people who can see the page. Logged-out visitors get 404. It is not the public URL. Live pages use View, which opens the public URL in a new tab. Preview sends `noindex,nofollow` and does not emit the live social or canonical tags. Host public templates can render `publishable_preview_badge`.
+Preview opens in a new tab for a draft or a scheduled page. Live pages use View, which opens the public URL in a new tab. Signed-out visitors get 404.
+
+A recording that already has a publishable child can be previewed by anyone who can view it. A recording with no publishable child renders that same preview page for an owner, an editor, or an admin. A view-only person gets 404. The preview request does not create a publishable child.
+
+Preview sends `noindex,nofollow` and does not emit the live social or canonical tags. Host public templates can render `publishable_preview_badge`.
 
 Publish settings is a hub. The list starts with Preview or View, then Schedule, SEO, and Social. Schedule in the dropdown opens the schedule screen. SEO and Social in the dropdown open those screens.
 

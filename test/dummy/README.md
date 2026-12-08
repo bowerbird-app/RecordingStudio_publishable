@@ -58,7 +58,7 @@ Or test unauthorized edit behavior with:
 - Email: `viewer@admin.com`
 - Password: `Password`
 
-The admin account has edit/admin access through RecordingStudio Accessible. The viewer account has view-only access and cannot change publish settings, but can open Preview.
+The admin account has edit/admin access through RecordingStudio Accessible. The viewer account has view-only access and cannot change publish settings. The viewer can open Preview for a page that already has a publishable child, such as Coming soon. A recording with no publishable child renders for the admin account. The viewer gets 404 on that preview.
 
 Authenticated pages include `RecordingStudio::RootSwitchable::ControllerSupport` and call `recording_studio_layout`. Publishable `config.layout` is nil, so the resolved layout is `recording_studio/default_layout`. Dummy overrides that layout so `<html>` gets Flatpack's built-in rounded theme, `lang`, and Flatpack copy data. Devise `application` layout does the same. A language selector sits in the nav, to the left of the workspace switcher, on one row. Stylesheets load like the kit (`flat_pack/variables`, `flat_pack/application`, `flat_pack/rich_text`, then Tailwind). Dummy `config/importmap.rb` pins `@hotwired/turbo-rails` and Flatpack controllers with `preload: false`; `app/javascript/application.js` imports Turbo; `app/javascript/controllers/index.js` lazy-loads Stimulus controllers. `app/assets/config/manifest.js` links the Flatpack stylesheets. Home is the Flatpack Table of Pages. Publish settings is a hub that starts with Preview or View, then Schedule, SEO, and Social. The SEO screen for a page includes Title and Description. noindex and Canonical URL sit under Advanced. The hub list sits in a card. That list and the job forms use a narrower desktop width and stay left-aligned. The hub, Schedule, SEO, Social, success, preview, and the public page hide the workspace switcher, Sign out, and the language selector. A session locale still translates those screens. There is no custom sidebar and no custom CSS to shrink chevrons or unstack rows.
 
@@ -71,7 +71,7 @@ Authenticated pages include `RecordingStudio::RootSwitchable::ControllerSupport`
 - `/recordings/:recording_id/publishable/schedule` - schedule screen
 - `/recordings/:recording_id/publishable/search` - SEO screen
 - `/recordings/:recording_id/publishable/social` - social preview screen
-- `/recordings/:recording_id/publishable/preview` - signed-in preview of a draft or scheduled page
+- `/recordings/:recording_id/publishable/preview` - preview of a draft or scheduled page. A page with no publishable child is limited to edit access
 - `/published/:uuid/:slug` - default public route
 - `/recording_studio` - mounted RecordingStudio engine
 - `/docs/headers` - preview generated canonical, Open Graph, and Twitter header values
