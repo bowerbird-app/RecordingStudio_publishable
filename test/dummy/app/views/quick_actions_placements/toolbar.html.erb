@@ -2,21 +2,27 @@
 <% register_page_nav component: publishable_quick_actions_for(@recording, name: "page-nav", size: :sm), role: :secondary %>
 <% flat_pack_page_nav(round: true, style: :default, back_href: quick_actions_placements_path, back_tooltip: "Back") %>
 
-<%= render FlatPack::SectionTitle::Component.new(title: "Collapsed menu") %>
-<%= render FlatPack::Cluster::Component.new(justify: :end) do %>
-  <div id="publishable-collapsed-menu">
-    <%= render FlatPack::ButtonGroup::Component.new(variant: :outlined, collapse: :menu, collapse_at: 2400) do |group| %>
-      <% group.button(FlatPack::Button::Component.new(text: "+ Section", style: :secondary, size: :sm, type: "button")) %>
-      <% group.button(RecordingStudioPublishable::QuickActions::Component.new(recording: @recording, name: "collapsed", size: :sm)) %>
-      <% group.button(FlatPack::Button::Component.new(text: "More", style: :secondary, size: :sm, type: "button")) %>
-    <% end %>
-  </div>
-<% end %>
-
-<div id="publishable-toolbar-demo">
-  <%= render FlatPack::ButtonGroup::Component.new(variant: :outlined, collapse: :menu) do |group| %>
-    <% group.button(FlatPack::Button::Component.new(text: "+ Section", style: :secondary, size: :sm, type: "button")) %>
-    <% group.button(RecordingStudioPublishable::QuickActions::Component.new(recording: @recording, size: :sm)) %>
-    <% group.button(FlatPack::Button::Component.new(text: "More", style: :secondary, size: :sm, type: "button")) %>
+<%= render FlatPack::Stack::Component.new(gap: :lg) do %>
+  <%= render FlatPack::Cluster::Component.new(justify: :end) do %>
+    <div id="publishable-toolbar-demo">
+      <%= render FlatPack::ButtonGroup::Component.new(variant: :outlined, collapse: :menu) do |group| %>
+        <% group.button(FlatPack::Button::Component.new(text: "+ Section", style: :secondary, size: :sm, type: "button")) %>
+        <% group.button(RecordingStudioPublishable::QuickActions::Component.new(recording: @recording, size: :sm)) %>
+        <% group.button(FlatPack::Button::Component.new(text: "More", style: :secondary, size: :sm, type: "button")) %>
+      <% end %>
+    </div>
   <% end %>
-</div>
+
+  <%= render FlatPack::Stack::Component.new(gap: :sm) do %>
+    <%= render FlatPack::SectionTitle::Component.new(title: "Collapsed menu") %>
+    <%= render FlatPack::Cluster::Component.new(justify: :end) do %>
+      <div id="publishable-collapsed-menu">
+        <%= render FlatPack::ButtonGroup::Component.new(variant: :outlined, collapse: :menu, collapse_at: 2400) do |group| %>
+          <% group.button(FlatPack::Button::Component.new(text: "+ Section", style: :secondary, size: :sm, type: "button")) %>
+          <% group.button(RecordingStudioPublishable::QuickActions::Component.new(recording: @recording, name: "collapsed", size: :sm)) %>
+          <% group.button(FlatPack::Button::Component.new(text: "More", style: :secondary, size: :sm, type: "button")) %>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

@@ -35,6 +35,15 @@ class QuickActionsPlacementsTest < ActionDispatch::IntegrationTest
     trigger = group.at_css("[data-flat-pack--button-dropdown-target='trigger']")
     assert_includes trigger.text, "Draft"
     assert_equal 1, group.css("[data-controller~='publishable-quick-actions']").length
+
+    toolbar_heading = response.body.index(">Toolbar<")
+    toolbar_demo = response.body.index("publishable-toolbar-demo")
+    collapsed_heading = response.body.index(">Collapsed menu<")
+    collapsed_demo = response.body.index("publishable-collapsed-menu")
+
+    assert toolbar_heading < toolbar_demo
+    assert toolbar_demo < collapsed_heading
+    assert collapsed_heading < collapsed_demo
   end
 
   test "collapsed menu rows keep unique ids and publish" do
