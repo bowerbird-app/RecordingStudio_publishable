@@ -16,7 +16,7 @@ module RecordingStudioPublishable
       end
 
       def call
-        render(FlatPack::Toasts::Region::Component.new) do
+        render(FlatPack::Toasts::Region::Component.new(data: { controller: "publishable-notice" })) do
           safe_join(toasts)
         end
       end

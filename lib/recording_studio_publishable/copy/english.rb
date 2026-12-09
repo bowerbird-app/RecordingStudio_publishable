@@ -98,6 +98,7 @@ module RecordingStudioPublishable
       "flashes.save_failed" => "Could not save that.",
       "flashes.saved" => "Saved.",
       "flashes.update_failed" => "Could not update this page.",
+      "flashes.publish_failed" => "Couldn't publish. Please try again.",
       "flashes.not_found" => "Publishable not found",
       "flashes.status_updated" => "Publishable status updated",
       "flashes.published_just_now" => "Published just now",

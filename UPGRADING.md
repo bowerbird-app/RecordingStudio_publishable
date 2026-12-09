@@ -4,7 +4,7 @@
 
 No migration.
 
-An inline publish or unpublish that fails appends a Flatpack toast. The control no longer renders `.publishable-quick-actions-alert`, and the stream no longer updates that class. A host rule for that class can go.
+An inline publish or unpublish that fails appends a Flatpack toast. A rescued save says "Couldn't publish. Please try again." The log still has the exception. The control no longer renders `.publishable-quick-actions-alert`, and the stream no longer updates that class. A host rule for that class can go.
 
 `QuickActions::Component` implements `menu_row`. A button group with `collapse: :menu` uses that for the phone menu. The wide row is still the dropdown. Publish and unpublish in the phone menu are the same PATCH forms.
 

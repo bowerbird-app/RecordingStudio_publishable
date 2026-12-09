@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- A failed inline publish or unpublish appends a Flatpack toast with the error. The toast sits in the toast region, so it stays on screen when the control is inside a page nav. The quick-actions alert slot is gone.
+- A failed inline publish or unpublish appends a Flatpack toast. A rescued save says "Couldn't publish. Please try again." The exception class, message, and backtrace stay in the log. The toast closes an open phone menu so it does not cover the rows. The quick-actions alert slot is gone.
 - `Publishables::Update` logs a rescued exception with its class, message, and the first backtrace lines, then returns a failure.
 - `QuickActions::Component#menu_row` supplies the collapsed publish line for a button group's phone menu. The line does not repeat the dropdown ids. Publish still submits from that row.
 

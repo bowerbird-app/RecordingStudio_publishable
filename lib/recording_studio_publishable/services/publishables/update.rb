@@ -39,7 +39,7 @@ module RecordingStudioPublishable
           success(updated_recording)
         rescue StandardError => e
           log_rescued_error(e)
-          failure(e)
+          failure(Copy.t("flashes.publish_failed"))
         ensure
           RecordingStudioPublishable::Reads.clear!
         end

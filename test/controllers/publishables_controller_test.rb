@@ -471,7 +471,9 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_equal "text/vnd.turbo-stream.html", response.media_type
-    assert_includes response.body, "storage offline"
+    assert_includes response.body, "Please try again."
+    assert_includes response.body, "publishable-notice"
+    refute_includes response.body, "storage offline"
     assert_includes response.body, "fp-toast-region"
     assert_includes response.body, "flat-pack--toast"
     assert_includes response.body, "toast-danger"

@@ -153,6 +153,7 @@ fr:
         save_failed: Impossible d’enregistrer.
         saved: Enregistré.
         update_failed: Impossible de mettre à jour cette page.
+        publish_failed: Impossible de publier. Réessayez.
         not_found: Page introuvable
         status_updated: État de publication mis à jour
         published_just_now: Publié à l’instant

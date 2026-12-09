@@ -124,6 +124,7 @@ class LocalesTest < Minitest::Test
         assert_equal "Social card", Copy.t("published.social_card")
         assert_equal "Could not save that.", Copy.t("flashes.save_failed")
         assert_equal "Could not update this page.", Copy.t("flashes.update_failed")
+        assert_equal "Couldn't publish. Please try again.", Copy.t("flashes.publish_failed")
         assert_equal "Social image is invalid", Copy.t("errors.social_image_invalid")
         assert_equal "must use URL-safe lowercase slug segments", Copy.t("errors.slug_format")
         assert_equal "must be later than publish at", Copy.t("errors.unpublish_after_publish")

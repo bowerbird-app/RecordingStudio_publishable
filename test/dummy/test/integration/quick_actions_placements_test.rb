@@ -23,7 +23,7 @@ class QuickActionsPlacementsTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     document = Nokogiri::HTML(response.body)
-    group = document.at_css("#publishable-toolbar-demo .fp-button-group--outlined")
+    group = document.at_css("#publishable-toolbar-demo .fp-button-group-menu")
     assert group
     assert_equal "outlined", group["data-variant"]
 

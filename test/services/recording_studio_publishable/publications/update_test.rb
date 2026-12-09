@@ -337,9 +337,10 @@ module RecordingStudioPublishable
           end
 
           assert result.failure?
-          assert_equal "storage offline", result.error
+          assert_equal "Couldn't publish. Please try again.", result.error
           assert_includes log.string, "RuntimeError"
           assert_includes log.string, "storage offline"
+          refute_includes result.error, "storage offline"
           assert_includes log.string, "update.rb:28"
           assert_includes log.string, "base_service.rb:90"
         ensure
