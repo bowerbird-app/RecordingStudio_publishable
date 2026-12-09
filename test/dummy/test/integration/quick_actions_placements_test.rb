@@ -37,6 +37,36 @@ class QuickActionsPlacementsTest < ActionDispatch::IntegrationTest
     assert_equal 1, group.css("[data-controller~='publishable-quick-actions']").length
   end
 
+  test "collapsed menu rows keep unique ids and publish" do
+    recording = placement_recording
+    draft!(recording)
+
+    get quick_actions_toolbar_path
+
+    assert_response :success
+    document = Nokogiri::HTML(response.body)
+    ids = document.css("[id]").map { |node| node["id"] }
+    assert_equal ids.uniq, ids
+
+    panel = document.at_css("#publishable-collapsed-menu .fp-button-group-menu__panel")
+    assert panel.at_css(".fp-menu-collapse")
+    form = panel.css("form").find { |node| node.at_css("button")&.text&.include?("Publish now") }
+    assert form
+    refute panel.at_css("##{wrapper_id(recording, "collapsed")}")
+
+    params = {}
+    form.css("input[type='hidden']").each do |input|
+      next if input["name"].blank? || input["name"] == "authenticity_token"
+
+      params[input["name"]] = input["value"]
+    end
+
+    patch form["action"], params: params, headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
+    assert_response :success
+    assert recording.reload.current_publishable.currently_published?
+  end
+
   test "demo page shows the publish dropdown and the rows inside a host menu" do
     recording = placement_recording
     draft!(recording)

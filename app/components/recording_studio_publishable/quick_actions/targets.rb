@@ -7,7 +7,6 @@ module RecordingStudioPublishable
     # that submitted.
     module Targets
       TARGET_PARTS = {
-        alert: "publishable-quick-actions-alert",
         state: "publishable-quick-actions-state",
         menu_items: "publishable-quick-actions-menu-items",
         list: "publishable-quick-actions-list"

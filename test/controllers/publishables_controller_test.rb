@@ -326,6 +326,10 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_includes response.body, "Hidden until the embargo lifts."
+    assert_includes response.body, "fp-toast-region"
+    assert_includes response.body, "flat-pack--toast"
+    assert_includes response.body, "toast-warning"
+    refute_includes response.body, "publishable-quick-actions-alert"
   end
 
   test "publish success page has no warning when nothing is registered" do
@@ -435,7 +439,9 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_equal "text/vnd.turbo-stream.html", response.media_type
-    assert_targets parent_recording, :state, :menu_items, :alert
+    assert_targets parent_recording, :state, :menu_items
+    refute_includes response.body, "publishable-quick-actions-alert"
+    refute_includes response.body, "fp-toast-region"
     refute_match(/<turbo-stream[^>]*\starget="/, response.body)
     assert_includes CGI.unescapeHTML(response.body), "Published"
     assert_includes response.body, "Unpublish"
@@ -445,6 +451,39 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     refute_includes CGI.unescapeHTML(response.body), "It's live."
     refute_includes response.body, "Published!"
     assert parent_recording.reload.current_publishable.currently_published?
+  end
+
+  test "a failed turbo publish appends a toast with the error" do
+    parent_recording = build_publishable_parent(title: "Toast Fail Page")
+    log = StringIO.new
+    previous_logger = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(log)
+    error = RuntimeError.new("storage offline")
+    error.set_backtrace(["update.rb:28:in `perform'", "base_service.rb:90:in `run'"])
+
+    with_revise_raising(error) do
+      patch recording_studio_publishable.transition_recording_publishable_path(
+        recording_id: parent_recording.id,
+        transition: "publish",
+        inline: 1
+      ), headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    end
+
+    assert_response :unprocessable_entity
+    assert_equal "text/vnd.turbo-stream.html", response.media_type
+    assert_includes response.body, "storage offline"
+    assert_includes response.body, "fp-toast-region"
+    assert_includes response.body, "flat-pack--toast"
+    assert_includes response.body, "toast-danger"
+    assert_includes response.body, %(action="append")
+    assert_includes response.body, %(targets="body")
+    refute_includes response.body, "publishable-quick-actions-alert"
+    assert_includes log.string, "RuntimeError"
+    assert_includes log.string, "storage offline"
+    assert_includes log.string, "update.rb:28"
+    refute parent_recording.reload.current_publishable&.currently_published?
+  ensure
+    Rails.logger = previous_logger
   end
 
   test "turbo stream publish keeps a small host dropdown small" do
@@ -530,20 +569,17 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     ), headers: { "Accept" => "text/vnd.turbo-stream.html" }
 
     assert_response :success
-    assert_targets parent_recording, :list, :alert, :state, :menu_items
+    assert_targets parent_recording, :list, :state, :menu_items
     refute_match(/<turbo-stream[^>]*\starget="/, response.body)
+    refute_includes response.body, "publishable-quick-actions-alert"
     assert_includes CGI.unescapeHTML(response.body), "Published"
     document = Nokogiri::HTML(response.body)
     list_stream = document.css("turbo-stream").find do |node|
       node["targets"].to_s.include?("publishable-quick-actions-list")
     end
-    alert_stream = document.css("turbo-stream").find do |node|
-      node["targets"].to_s.include?("publishable-quick-actions-alert")
-    end
     list_html = list_stream.at_css("template").inner_html
 
     assert_equal "update", list_stream["action"]
-    assert_equal "update", alert_stream["action"]
     assert_includes list_html, "fp-menu-collapse__label"
     assert_includes list_html, "Published"
     assert_rendered_icon(list_html, "check-circle")
@@ -1238,6 +1274,19 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
       actor: @user,
       attributes: { slug: "spring-release-notes", status: "published" }
     ).value!
+  end
+
+  def with_revise_raising(error)
+    RecordingStudio::Recording.class_eval do
+      alias_method :revise_before_failure_test, :revise
+      define_method(:revise) { |*_args, **_kwargs, &_block| raise error }
+    end
+    yield
+  ensure
+    RecordingStudio::Recording.class_eval do
+      alias_method :revise, :revise_before_failure_test
+      remove_method :revise_before_failure_test
+    end
   end
 
   def assert_targets(recording, *parts)

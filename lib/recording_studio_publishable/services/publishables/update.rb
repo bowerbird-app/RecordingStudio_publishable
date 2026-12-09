@@ -38,6 +38,7 @@ module RecordingStudioPublishable
 
           success(updated_recording)
         rescue StandardError => e
+          log_rescued_error(e)
           failure(e)
         ensure
           RecordingStudioPublishable::Reads.clear!
@@ -55,6 +56,13 @@ module RecordingStudioPublishable
 
         def service_args
           { parent_recording_id: parent_recording&.id, attributes: attributes }
+        end
+
+        def log_rescued_error(error)
+          trace = Array(error.backtrace).first(8).join("\n")
+          Rails.logger.error(
+            "[RecordingStudioPublishable::Services::Publishables::Update] #{error.class}: #{error.message}\n#{trace}"
+          )
         end
 
         def assign_attributes(publishable, validated_attributes)

@@ -167,16 +167,9 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
     assert_includes classes, "inline-flex"
     assert_includes classes, "items-center"
     refute_includes classes, "contents"
-    assert wrapper["data-publishable-quick-actions-recording-class-value"].present?
     refute wrapper.at_css(".publishable-quick-actions-alert")
     refute_includes wrapper.text, "fp-alert"
-
-    filled = Nokogiri::HTML(render_quick_actions(recording, alert: "Try again"))
-    alert = filled.at_css(".publishable-quick-actions-alert")
-
-    assert_includes alert.text, "Try again"
-    assert_includes alert["class"].to_s.split, "absolute"
-    assert_includes alert["class"].to_s.split, "publishable-quick-actions-alert"
+    refute_includes html, "fp-toast-region"
   end
 
   test "dropdown uses kit trigger_label menu_class and keep-open forms" do
@@ -338,7 +331,7 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
     refute wrapper.at_css("[data-controller~='flat-pack--button-dropdown']")
   end
 
-  test "list alert stays outside the collapse" do
+  test "list does not keep an alert slot" do
     recording = draft_recording("List alert page", "list-alert")
 
     html = ApplicationController.render(
@@ -352,11 +345,11 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
     document = Nokogiri::HTML(html)
     wrapper_id = RecordingStudioPublishable::QuickActions::Component.wrapper_id(recording, name: "menu")
     wrapper = document.at_css("##{wrapper_id}")
-    alert = wrapper.at_css(".publishable-quick-actions-alert")
-    collapse = wrapper.at_css(".fp-menu-collapse")
 
-    assert_includes alert.text, "Try again"
-    refute collapse.at_css(".publishable-quick-actions-alert")
+    assert wrapper
+    refute_includes html, "publishable-quick-actions-alert"
+    refute_includes html, "Try again"
+    assert wrapper.at_css(".fp-menu-collapse")
   end
 
   test "two controls for one page get different ids" do
@@ -395,6 +388,61 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
     end
 
     assert_includes error.message, "neon"
+  end
+
+  test "collapsed menu row keeps unique ids and a working publish form" do
+    recording = draft_recording("Collapsed menu page", "collapsed-menu")
+    RecordingStudioPublishable.configuration.screens_in_modal = true
+
+    html = ApplicationController.render(
+      inline: <<~ERB,
+        <%= render FlatPack::ButtonGroup::Component.new(variant: :outlined, collapse: :menu) do |group| %>
+          <% group.button(RecordingStudioPublishable::QuickActions::Component.new(recording: @recording, name: "phone", size: :sm)) %>
+        <% end %>
+      ERB
+      assigns: { recording: recording },
+      layout: false
+    )
+    document = Nokogiri::HTML(html)
+    ids = document.css("[id]").map { |node| node["id"] }
+
+    assert_equal ids.uniq, ids
+    quick_action_ids = ids.grep(/\Apublishable_quick_actions_/)
+    assert_equal quick_action_ids.uniq, quick_action_ids
+    assert quick_action_ids.length > 1
+
+    wrapper_id = RecordingStudioPublishable::QuickActions::Component.wrapper_id(recording, name: "phone")
+    row = document.at_css(".fp-button-group-menu__row")
+    panel = document.at_css(".fp-button-group-menu__panel")
+
+    assert_equal 1, row.css("##{wrapper_id}").length
+    refute panel.at_css("##{wrapper_id}")
+    refute panel.at_css("##{wrapper_id}_menu")
+    refute panel.at_css("##{wrapper_id}_state")
+    assert panel.at_css(".fp-menu-collapse")
+    assert_publish_form(panel.to_html, recording, size: "sm", renderer: "list", name: "phone")
+
+    dropdown_modal = "#{wrapper_id}-dropdown-schedule"
+    list_modal = "#{wrapper_id}-list-schedule"
+    assert_equal 1, document.css("##{dropdown_modal}").length
+    assert_equal 1, document.css("##{list_modal}").length
+    assert row.at_css("##{dropdown_modal}")
+    assert panel.at_css("##{list_modal}")
+    schedule = panel.css("button").find { |button| button.text.include?("Schedule") }
+    assert_equal list_modal, schedule["data-modal-id"]
+
+    form = panel.css("form").find { |node| node.at_css("button")&.text&.include?("Publish now") }
+    params = {}
+    form.css("input[type='hidden']").each do |input|
+      next if input["name"].blank? || input["name"] == "authenticity_token"
+
+      params[input["name"]] = input["value"]
+    end
+
+    patch form["action"], params: params, headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
+    assert_response :success
+    assert recording.reload.current_publishable.currently_published?
   end
 
   test "screens in modal render lazy navigable modals and row triggers" do

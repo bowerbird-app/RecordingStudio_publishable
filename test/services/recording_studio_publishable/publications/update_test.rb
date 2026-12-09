@@ -322,6 +322,30 @@ module RecordingStudioPublishable
           assert_equal attachment_recording.id, result.value.recordable.social_image_attachment_recording_id
         end
 
+        test "logs a rescued exception and returns a failure" do
+          error = RuntimeError.new("storage offline")
+          error.set_backtrace(["update.rb:28:in `perform'", "base_service.rb:90:in `run'"])
+          log = StringIO.new
+          previous_logger = Rails.logger
+          Rails.logger = ActiveSupport::Logger.new(log)
+
+          result = with_revise_raising(error) do
+            Update.call(
+              parent_recording: @parent_recording,
+              attributes: { slug: "landing-page", status: "published" }
+            )
+          end
+
+          assert result.failure?
+          assert_equal "storage offline", result.error
+          assert_includes log.string, "RuntimeError"
+          assert_includes log.string, "storage offline"
+          assert_includes log.string, "update.rb:28"
+          assert_includes log.string, "base_service.rb:90"
+        ensure
+          Rails.logger = previous_logger
+        end
+
         test "returns a failure when the selected social image is not a direct attachment child" do
           Update.call(parent_recording: @parent_recording, attributes: { slug: "landing-page" }).value!
 
@@ -335,6 +359,19 @@ module RecordingStudioPublishable
         end
 
         private
+
+        def with_revise_raising(error)
+          RecordingStudio::Recording.class_eval do
+            alias_method :revise_before_failure_test, :revise
+            define_method(:revise) { |*_args, **_kwargs, &_block| raise error }
+          end
+          yield
+        ensure
+          RecordingStudio::Recording.class_eval do
+            alias_method :revise, :revise_before_failure_test
+            remove_method :revise_before_failure_test
+          end
+        end
 
         def stored_slug(result)
           RecordingStudioPublishable::Publishable.where(id: result.value.recordable.id).pick(:slug)
