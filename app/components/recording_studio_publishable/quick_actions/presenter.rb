@@ -42,7 +42,6 @@ module RecordingStudioPublishable
       attr_reader :recording, :size, :alert, :appearance, :name, :renderer, :routes
 
       def wrapper_id = self.class.wrapper_id(recording, name: name)
-      def alert_id = "#{wrapper_id}_alert"
       def state_id = "#{wrapper_id}_state"
       def menu_frame_id = "#{wrapper_id}_menu"
       def menu_body_id = "#{wrapper_id}_menu_items"

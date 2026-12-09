@@ -227,7 +227,7 @@ The closed button names Draft, the scheduled date (for example `Jan 22`), or Pub
 
 Publish and unpublish submit a real form (`button_to`, PATCH). Schedule, Preview, View, SEO, and Social are links. A surrounding menu that closes on `a[href]` stays open for the form, and the request is a PATCH rather than a link with `data-turbo-method`.
 
-The outer wrapper stays in the document. Turbo updates the label and the rows in every quick-actions control for that recording, whatever its name or placement. On the list, that update redraws the collapsed line, so the header shows the new state. The alert above the list updates on its own. Pass `name:` when one page shows the control more than once. The name is a short slug (`standalone`, `menu`) and becomes part of the wrapper id.
+The outer wrapper stays in the document. Turbo updates the label and the rows in every quick-actions control for that recording, whatever its name or placement. On the list, that update redraws the collapsed line, so the header shows the new state. A failed publish or unpublish appends a Flatpack toast with the error. A warning after a save that worked uses the same toast region. Pass `name:` when one page shows the control more than once. The name is a short slug (`standalone`, `menu`) and becomes part of the wrapper id.
 
 ```erb
 <%= render RecordingStudioPublishable::QuickActions::Component.new(recording: page_recording, name: "standalone") %>
@@ -242,6 +242,8 @@ Register the dropdown from the host layout, before the layout renders page nav. 
 ```
 
 `publishable_quick_actions_for` returns the component. `render_publishable_quick_actions` renders it immediately, which is too early for `register_page_nav`.
+
+A host button group with `collapse: :menu` asks the control for `menu_row`. The phone menu gets the collapsed publish line. That line has its own modal ids, and publish still submits from it. The wide row keeps the dropdown.
 
 ### Inside a host dropdown
 

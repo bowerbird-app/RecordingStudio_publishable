@@ -113,6 +113,7 @@ en:
         save_failed: Could not save that.
         saved: Saved.
         update_failed: Could not update this page.
+        publish_failed: Couldn't publish. Please try again.
         not_found: Publishable not found
         status_updated: Publishable status updated
         published_just_now: Published just now

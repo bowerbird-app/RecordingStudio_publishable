@@ -65,22 +65,42 @@ module RecordingStudioPublishable
         )
       end
 
-      def screen_modals
-        return unless RecordingStudioPublishable.configuration.screens_in_modal?
-
-        safe_join(presenter.modal_screens.map { |screen| screen_modal(screen) })
+      # Phone row for a collapsing button group. The wide control stays the dropdown.
+      # The row uses the other renderer so its modal ids are not the wide control's ids.
+      def menu_row
+        row = presenter.with_renderer(menu_row_renderer)
+        safe_join([
+          tag.div(class: row.target_classes(:list)) do
+            render(ListBodyComponent.new(presenter: row))
+          end,
+          modal_markup(row)
+        ].compact)
       end
 
-      def screen_modal(screen)
-        render FlatPack::Modal::Component.new(
-          id: presenter.modal_id_for(screen),
-          title: RecordingStudioPublishable::Copy.t("jobs.#{screen}.title"),
-          navigable: true,
-          src: presenter.screen_path(screen)
-        )
+      def screen_modals
+        modal_markup(presenter)
       end
 
       private
+
+      def menu_row_renderer
+        presenter.renderer == "list" ? "dropdown" : "list"
+      end
+
+      def modal_markup(source)
+        return unless RecordingStudioPublishable.configuration.screens_in_modal?
+
+        safe_join(source.modal_screens.map { |screen| screen_modal_for(source, screen) })
+      end
+
+      def screen_modal_for(source, screen)
+        render FlatPack::Modal::Component.new(
+          id: source.modal_id_for(screen),
+          title: RecordingStudioPublishable::Copy.t("jobs.#{screen}.title"),
+          navigable: true,
+          src: source.screen_path(screen)
+        )
+      end
 
       def trigger_attributes
         attributes = appearance.html_attributes.dup
