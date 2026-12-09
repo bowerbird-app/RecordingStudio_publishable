@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-10
+
 ### Fixed
 - A failed inline publish or unpublish appends a Flatpack toast. A rescued save says "Couldn't publish. Please try again." The exception class, message, and backtrace stay in the log. The toast closes an open phone menu so it does not cover the rows. The quick-actions alert slot is gone.
 - `Publishables::Update` logs a rescued exception with its class, message, and the first backtrace lines, then returns a failure.
 - `QuickActions::Component#menu_row` supplies the collapsed publish line for a button group's phone menu. The line does not repeat the dropdown ids. Publish still submits from that row.
 
 ### Upgrade notes
-- No migration. Drop a host rule that targeted `.publishable-quick-actions-alert`. Failures show a toast instead. Reload Flatpack JavaScript so the toast controller is present. The gem still does not call `register_page_nav`.
+- Bump to `1.8.1`. No migration. Drop a host rule that targeted `.publishable-quick-actions-alert`. Failures show a toast instead. Reload Flatpack JavaScript so the toast controller is present. The gem still does not call `register_page_nav`.
+- Compare [v1.8.0...v1.8.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.8.0...v1.8.1).
 
 ## [1.8.0] - 2026-12-08
 
