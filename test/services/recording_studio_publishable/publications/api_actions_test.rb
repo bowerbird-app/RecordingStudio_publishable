@@ -331,12 +331,17 @@ module RecordingStudioPublishable
         assert_equal "/blogs/#{child.id}/landing", published_body.fetch(:public_path)
         assert_equal "https://press.test/blogs/#{child.id}/landing", published_body.fetch(:public_url)
         assert_equal "published", published_body.fetch(:status)
+        assert_equal true, published_body.fetch(:just_published)
         assert_equal published.publishable.first_published_at.iso8601, published_body.fetch(:first_published_at)
+
+        again = perform(:publish)
+        assert_equal false, PublishableSnapshot.call(again).fetch(:just_published)
 
         drafted = perform(:unpublish)
         drafted_body = PublishableSnapshot.call(drafted)
         assert_nil drafted_body.fetch(:public_path)
         assert_nil drafted_body.fetch(:public_url)
+        assert_equal false, drafted_body.fetch(:just_published)
         assert_equal "draft", drafted_body.fetch(:status)
         assert_equal drafted.publishable.first_published_at.iso8601, drafted_body.fetch(:first_published_at)
         assert_equal published_body.fetch(:first_published_at), drafted_body.fetch(:first_published_at)
@@ -346,6 +351,7 @@ module RecordingStudioPublishable
         assert_equal "/blogs/#{updated.child_recording.id}/live-landing", updated_body.fetch(:public_path)
         assert_equal "https://press.test/blogs/#{updated.child_recording.id}/live-landing",
                      updated_body.fetch(:public_url)
+        assert_equal true, updated_body.fetch(:just_published)
 
         scheduled = perform(:update_publishable, params: {
                               slug: "later-landing",
@@ -357,6 +363,7 @@ module RecordingStudioPublishable
         assert_equal "scheduled", scheduled_body.fetch(:status)
         assert_nil scheduled_body.fetch(:public_path)
         assert_nil scheduled_body.fetch(:public_url)
+        assert_equal false, scheduled_body.fetch(:just_published)
         assert_equal published_body.fetch(:first_published_at), scheduled_body.fetch(:first_published_at)
       ensure
         Rails.application.routes.default_url_options = previous

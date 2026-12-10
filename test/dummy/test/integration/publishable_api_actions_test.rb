@@ -326,6 +326,7 @@ class PublishableApiActionsTest < ActionDispatch::IntegrationTest
     child_id = @article.reload.publishable_child_recording.id
     assert_equal "/blogs/#{child_id}/launch", published.fetch("public_path")
     assert_equal "https://press.test/blogs/#{child_id}/launch", published.fetch("public_url")
+    assert_equal true, published.fetch("just_published")
     assert_equal "published", published.fetch("status")
 
     post action_path(@article, "unpublish"), headers: bearer_headers, as: :json
@@ -333,6 +334,7 @@ class PublishableApiActionsTest < ActionDispatch::IntegrationTest
     drafted = JSON.parse(response.body)
     assert_nil drafted.fetch("public_path")
     assert_nil drafted.fetch("public_url")
+    assert_equal false, drafted.fetch("just_published")
     assert_equal "draft", drafted.fetch("status")
 
     patch action_path(@article, "update_publishable"),
@@ -343,6 +345,7 @@ class PublishableApiActionsTest < ActionDispatch::IntegrationTest
     updated = JSON.parse(response.body)
     assert_equal "/blogs/#{child_id}/live-launch", updated.fetch("public_path")
     assert_equal "https://press.test/blogs/#{child_id}/live-launch", updated.fetch("public_url")
+    assert_equal true, updated.fetch("just_published")
   ensure
     Rails.application.routes.default_url_options = previous
   end
