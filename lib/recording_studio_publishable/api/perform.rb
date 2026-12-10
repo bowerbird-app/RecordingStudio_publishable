@@ -32,6 +32,7 @@ module RecordingStudioPublishable
           result = call_service(Api::ACTIONS.fetch(action_name), context)
           return success_outcome(context, result, action_name) if result.success?
 
+          raise_publish_denial!(result)
           message = result.error.to_s
           Api.invalid_input!(message, details: failure_details(result, message))
         end
@@ -70,6 +71,13 @@ module RecordingStudioPublishable
             publishable: child&.recordable,
             warnings: RecordingStudioPublishable.warnings_for(recording: parent, action: action_name)
           )
+        end
+
+        def raise_publish_denial!(result)
+          decision = result.value
+          return unless decision.is_a?(RecordingStudio::GateDecision) && decision.denied?
+
+          raise RecordingStudioApi::AuthorizationError, PublishGate.message(decision)
         end
 
         def failure_details(result, message)

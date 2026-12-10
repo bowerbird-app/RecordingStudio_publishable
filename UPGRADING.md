@@ -1,5 +1,41 @@
 # Upgrading
 
+## 1.9.0 — Publish gate
+
+Install `recording_studio_publishable` 1.9.0. No migration.
+
+Recording Studio 7.8 or later is required. The gemspec floor is `>= 7.8`, `< 8.0`, because publish now calls `RecordingStudio::GateRun`.
+
+Publish, schedule, and republish run the gate `publishable.publish` before they write. With no checks registered, those actions are allowed. Existing hosts do not change.
+
+Register a check to refuse a new go-live. The example allows an actor that responds to `paid?` and sends everyone else to the plans page. `paid?` belongs to the host. This gem does not define a plan.
+
+```ruby
+RecordingStudio.register_gate("publishable.publish", "paid_plan") do |actor:, recording:, **|
+  next true if actor.respond_to?(:paid?) && actor.paid?
+
+  RecordingStudio::GateDecision.deny(
+    code: :paid_plan,
+    reason: "Publishing is part of the paid plan.",
+    redirect_to: "/plans"
+  )
+end
+```
+
+The check receives `actor:`, `recording:` (the parent page or article, not the nested snapshot), `status:`, and `publish_at:`. On the page and the modal, `actor` is the signed-in person. On the API, `actor` is the access grant's actor. A client-credentials token passes the API client, and `actor.owner` is the user. Return `true` to allow, `false` to deny with "This can't go live yet.", or `GateDecision.deny` to set a reason, a code, and an optional `redirect_to`. A check that raises is denied.
+
+The gate does not run for unpublish, unschedule, SEO, or social edits. A page that is already live stays live. A denial does not write a row and does not record a publish event.
+
+HTML follows `redirect_to` when the check set one. Otherwise the screen renders again with the reason, or with "This can't go live yet." A modal save returns 422 and shows that text once, in the modal. It does not add a toast. Publish now on the page still does. JSON from the publish controller returns 403:
+
+```json
+{ "error": { "code": "paid_plan", "reason": "Publishing is part of the paid plan." } }
+```
+
+API and MCP use the Recording Studio API envelope. The status is 403, `error.code` is `forbidden`, and `error.message` is the reason. Unpublish is not part of this gate. Who can edit is still an Accessible grant. This gate does not replace `authorize_management?`.
+
+Compare [v1.8.1...v1.9.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.8.1...v1.9.0).
+
 ## 1.8.1 — Visible publish failures
 
 Install `recording_studio_publishable` 1.8.1. No migration.

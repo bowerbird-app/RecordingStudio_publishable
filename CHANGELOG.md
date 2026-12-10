@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-10
+
+### Added
+- Hosts can refuse a new publish or a new schedule with a Recording Studio gate named `publishable.publish`. The check runs before publish now, a new or changed go-live time, and republish. Unpublish, unschedule, SEO, and social edits are not part of the gate. With no checks registered, publishing is unchanged.
+
+### Fixed
+- A modal denial shows the reason once, inside the modal. The same text is not also flashed as a toast. Publish now on the page still toasts.
+
+### Upgrade notes
+- Bump to `1.9.0`. No migration. Requires Recording Studio `7.8` or later. Register a check with `RecordingStudio.register_gate("publishable.publish", "paid_plan")`. A denial writes nothing. See UPGRADING for the paid-plan example and the HTML, modal, JSON, and API responses.
+- Compare [v1.8.1...v1.9.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.8.1...v1.9.0).
+
 ## [1.8.1] - 2026-12-10
 
 ### Fixed

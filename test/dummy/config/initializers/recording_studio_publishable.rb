@@ -17,3 +17,15 @@ RecordingStudioPublishable.configure do |config|
     controller.main_app.root_path
   end
 end
+
+if Rails.env.development?
+  RecordingStudio.register_gate("publishable.publish", "dummy.paid_plan") do |actor:, **|
+    email = actor.respond_to?(:email) ? actor.email : nil
+    next true unless email == "free@admin.com"
+
+    RecordingStudio::GateDecision.deny(
+      code: :paid_plan,
+      reason: "Publishing is part of the paid plan."
+    )
+  end
+end
