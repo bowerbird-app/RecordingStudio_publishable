@@ -451,7 +451,7 @@ module RecordingStudioPublishable
     def assign_inline_after_publish!(previous, current)
       signal = after_publish_signal(previous, current)
       @after_publish_signal = signal
-      @after_publish_toast = signal.toast_text
+      @after_publish_toast = signal.modal? ? nil : signal.toast_text
       @after_publish_with_transition = true
     end
 
@@ -510,12 +510,18 @@ module RecordingStudioPublishable
       )
     end
 
+    def modal_save_toast(signal)
+      return if signal.modal? && signal.toast?
+
+      signal.toast_text.presence || Copy.t("flashes.saved")
+    end
+
     def render_modal_save(job, previous_publishable)
       @parent_recording.reload
       current = @parent_recording.publishable_child_recording&.recordable
       signal = after_publish_signal(previous_publishable, current)
       @modal_id = publishable_screen_modal_id_for(job.key)
-      @modal_toast = signal.toast_text.presence || Copy.t("flashes.saved")
+      @modal_toast = modal_save_toast(signal)
       @after_publish_signal = signal
       @after_publish_open_after = signal.modal? ? @modal_id : nil
       @after_publish_toast = nil

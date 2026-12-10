@@ -329,7 +329,7 @@ include RecordingStudio::Capabilities::Publishable.to(
 
 `toast: true` shows "Published." A string is your own line. `modal: :share` opens the share sheet with the public URL filled in. A callable returns one path on your app. That path is loaded in a Flatpack navigable modal, the same way Schedule, SEO, and Social load when `screens_in_modal` is on. Toast and one modal can both be set.
 
-The publish control's Turbo response shows them immediately. A schedule modal save that publishes now closes that screen first, then opens the after-publish modal, and the toast says "Published." instead of "Saved." A full-page publish still redirects to the success page, and the toast and modal are on that page. Refreshing the success page does not show them again.
+The publish control's Turbo response opens the modal. When a toast and a modal are both set, the toast waits until that modal closes, so the line does not cover the modal. A toast with no modal still shows immediately. A schedule modal save that publishes now closes that screen first, then opens the after-publish modal. The publish line waits for that modal to close. With no toast configured, the screen still closes on "Saved." A full-page publish still redirects to the success page. The modal is on that page, and the toast follows once it closes. Refreshing the success page does not show them again.
 
 Nothing is shown for a draft, an unpublish, a future go-live, an SEO or social edit, a republish of a page that is already live, or a publish the gate denies. A scheduled go-live runs in a job with nobody present, so that job does not toast, open a modal, or call the host callable.
 

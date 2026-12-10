@@ -7,6 +7,7 @@ export default class extends Controller {
   }
 
   connect() {
+    this.toastShown = false
     if (this.hasAfterValue && this.afterValue) {
       this.openAfterClose(this.afterValue)
       return
@@ -37,8 +38,12 @@ export default class extends Controller {
 
   openModal() {
     const modal = document.getElementById(this.modalIdValue)
-    if (!modal) return
+    if (!modal) {
+      this.showToast()
+      return
+    }
 
+    this.watchUntilHidden(modal)
     const controller = this.application.getControllerForElementAndIdentifier(modal, "flat-pack--modal")
     if (controller) {
       controller.open()
@@ -47,12 +52,37 @@ export default class extends Controller {
 
     requestAnimationFrame(() => {
       const later = this.application.getControllerForElementAndIdentifier(modal, "flat-pack--modal")
-      later?.open()
+      if (later) {
+        later.open()
+        return
+      }
+
+      this.showToast()
     })
+  }
+
+  watchUntilHidden(modal) {
+    this.hideObserver = new MutationObserver(() => {
+      if (modal.classList.contains("hidden")) this.showToast()
+    })
+    this.hideObserver.observe(modal, { attributes: true, attributeFilter: ["class"] })
+  }
+
+  showToast() {
+    if (this.toastShown) return
+
+    this.toastShown = true
+    this.stopWatching()
+    const template = this.element.querySelector("template")
+    if (!template) return
+
+    document.body.appendChild(template.content.cloneNode(true))
   }
 
   stopWatching() {
     this.observer?.disconnect()
     this.observer = null
+    this.hideObserver?.disconnect()
+    this.hideObserver = null
   }
 }

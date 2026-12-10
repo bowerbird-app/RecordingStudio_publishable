@@ -23,7 +23,7 @@ module RecordingStudioPublishable
       private
 
       def toast_markup?
-        @toast && @signal.toast?
+        @toast && @signal.toast? && !modal?
       end
 
       def modal?
@@ -33,9 +33,7 @@ module RecordingStudioPublishable
       def toast_region
         return unless toast_markup?
 
-        render(FlatPack::Toasts::Region::Component.new) do
-          render(FlatPack::Toast::Component.new(text: @signal.toast_text, style: :success))
-        end
+        toast_region_markup
       end
 
       def modal_markup
@@ -70,14 +68,27 @@ module RecordingStudioPublishable
       def opener
         return unless modal?
 
-        tag.div(
-          hidden: true,
-          data: {
-            controller: "publishable-after-publish",
-            publishable_after_publish_modal_id_value: MODAL_ID,
-            publishable_after_publish_after_value: @open_after
-          }.compact
-        )
+        tag.div(hidden: true, data: opener_data) { toast_template }
+      end
+
+      def opener_data
+        {
+          controller: "publishable-after-publish",
+          publishable_after_publish_modal_id_value: MODAL_ID,
+          publishable_after_publish_after_value: @open_after
+        }.compact
+      end
+
+      def toast_template
+        return unless @signal.toast?
+
+        tag.template(data: { publishable_after_publish_toast: true }) { toast_region_markup }
+      end
+
+      def toast_region_markup
+        render(FlatPack::Toasts::Region::Component.new) do
+          render(FlatPack::Toast::Component.new(text: @signal.toast_text, style: :success))
+        end
       end
     end
   end

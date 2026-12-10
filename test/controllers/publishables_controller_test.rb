@@ -45,7 +45,7 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_includes response.body, "Published!"
-    assert_includes response.body, "Published."
+    assert_publish_line_waits_for_the_modal(response.body, "Published.")
     assert_includes response.body, "/live/#{parent_recording.id}"
     assert_includes response.body, "publishable-after-publish"
     assert_includes response.body, "Spring Release Notes"
@@ -445,8 +445,7 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "text/vnd.turbo-stream.html", response.media_type
     assert_targets parent_recording, :state, :menu_items
     refute_includes response.body, "publishable-quick-actions-alert"
-    assert_includes response.body, "fp-toast-region"
-    assert_includes response.body, "Published."
+    assert_publish_line_waits_for_the_modal(response.body, "Published.")
     assert_includes response.body, "publishable-after-publish"
     assert_includes response.body, "/live/#{parent_recording.id}"
     assert_includes response.body, "publishable-after-publish-screen"
@@ -468,7 +467,7 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     patch turbo_publish_path(parent_recording), headers: turbo_headers
 
     assert_response :success
-    assert_includes response.body, "Published."
+    assert_publish_line_waits_for_the_modal(response.body, "Published.")
     assert_includes response.body, "publishable-share-url-value"
     assert_includes response.body, public_url_for(parent_recording)
     assert_includes response.body, "publishable-after-publish"
@@ -484,10 +483,23 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :success
+    assert_publish_line_waits_for_the_modal(response.body, "It's up.")
     page = CGI.unescapeHTML(response.body)
-    assert_includes page, "It's up."
     refute_includes page, "Published."
     assert_includes page, public_url_for(parent_recording)
+  end
+
+  test "a toast with no modal is shown immediately" do
+    parent_recording = build_page_parent(title: "Toast only")
+
+    with_after_publish(Page, toast: true, modal: false) do
+      patch turbo_publish_path(parent_recording), headers: turbo_headers
+    end
+
+    assert_response :success
+    assert_publish_line_is_live(response.body, "Published.")
+    refute_includes response.body, "publishable-after-publish"
+    assert parent_recording.reload.currently_published?
   end
 
   test "a type with no after-publish config stays quiet" do
@@ -568,7 +580,7 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     assert_equal [parent_recording], calls
     assert_includes response.body, %(action="flat_pack_modal_close")
     assert_includes response.body, %(target="#{modal_id}")
-    assert_includes response.body, "Published."
+    assert_publish_line_waits_for_the_modal(response.body, "Published.")
     refute_includes response.body, "Saved."
     assert_includes response.body, "/live/#{parent_recording.id}"
     assert_includes response.body, %(publishable-after-publish-after-value="#{modal_id}")
@@ -1569,6 +1581,26 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
       alias_method :revise, :revise_before_failure_test
       remove_method :revise_before_failure_test
     end
+  end
+
+  def assert_publish_line_waits_for_the_modal(body, line)
+    document = Nokogiri::HTML.fragment(body)
+    held = document.css("template[data-publishable-after-publish-toast]")
+    assert_equal 1, held.size
+    assert_includes held.first.inner_html, "fp-toast-region"
+    assert_includes CGI.unescapeHTML(held.first.inner_html), line
+
+    held.remove
+    visible = CGI.unescapeHTML(document.to_html)
+    refute_includes visible, "fp-toast-region"
+    refute_includes visible, line
+  end
+
+  def assert_publish_line_is_live(body, line)
+    document = Nokogiri::HTML.fragment(body)
+    assert_empty document.css("template[data-publishable-after-publish-toast]")
+    assert_includes body, "fp-toast-region"
+    assert_includes CGI.unescapeHTML(body), line
   end
 
   def assert_only_after_publish_uses_a_single_target

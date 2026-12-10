@@ -19,7 +19,7 @@ include RecordingStudio::Capabilities::Publishable.to(
 
 `modal: :share` opens the existing share sheet and fills in the public URL. `modal:` can instead be a callable that receives the parent recording and returns a path on your app, such as `->(recording) { "/live/#{recording.id}" }`. That path loads in a Flatpack navigable modal. One of those, not both. Omitting `modal` opens nothing.
 
-The two can be set together. A type that sets neither behaves as it did in 1.9.0.
+The two can be set together. The toast then waits until the modal closes, so it does not sit on top of the modal. A toast with no modal still shows immediately. A type that sets neither behaves as it did in 1.9.0.
 
 It runs from the publish control's Turbo response, from a schedule modal save that publishes now (`config.screens_in_modal`), and on the success page after a full-page publish. The success page is the full-page case. A refresh does not show it again.
 
