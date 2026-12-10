@@ -1,2 +1,3 @@
 <%= render template: "recording_studio_publishable/publishables/transition" %>
 <%= turbo_stream.flat_pack_modal_close(@modal_id, toast: { text: @modal_toast, style: :success }) %>
+<%= render "recording_studio_publishable/publishables/after_publish_stream", signal: @after_publish_signal, open_after: @after_publish_open_after %>

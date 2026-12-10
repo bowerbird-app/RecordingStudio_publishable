@@ -10,7 +10,8 @@ module RecordingStudioPublishable
     PUBLIC_PAGE_RESULT =
       "When this recording is live, public_path is the public page path, using the nested snapshot id and slug, " \
       "and public_url is the absolute URL for that path when Rails.application.routes.default_url_options has a " \
-      "host. public_url is empty when that host is missing. Both are empty unless this recording is live."
+      "host. public_url is empty when that host is missing. Both are empty unless this recording is live. " \
+      "just_published is true when this call made the recording live, and false when it did not."
     NON_INPUT_KEYS = [
       :api_key, :api_version, "api_key", "api_version",
       :member_action, "member_action"

@@ -21,6 +21,11 @@ module RecordingStudioPublishable
                      "Rails.application.routes.default_url_options has a host. Empty when that host is missing. " \
                      "Empty unless this recording is live."
       }.freeze
+      JUST_PUBLISHED_SCHEMA = {
+        type: "boolean",
+        description: "True when this call made the recording live. False when it was already live, " \
+                     "stayed a draft, was scheduled for later, was unpublished, or this call did not write a go-live."
+      }.freeze
       FIRST_PUBLISHED_AT_SCHEMA = {
         type: "string",
         format: "date-time",
@@ -32,7 +37,8 @@ module RecordingStudioPublishable
         publishable_recording_id: { type: "string" }.freeze,
         public_path: PUBLIC_PATH_SCHEMA,
         public_url: PUBLIC_URL_SCHEMA,
-        first_published_at: FIRST_PUBLISHED_AT_SCHEMA
+        first_published_at: FIRST_PUBLISHED_AT_SCHEMA,
+        just_published: JUST_PUBLISHED_SCHEMA
       }.freeze
       RECORDING_PROPERTIES = {
         id: { type: "string" }.freeze,
@@ -77,6 +83,7 @@ module RecordingStudioPublishable
         { publishable_recording_id: outcome.child_recording&.id&.to_s }
           .merge(column_fields(outcome.publishable, read))
           .merge(warnings_fields(outcome))
+          .merge(just_published: outcome.respond_to?(:just_published) && outcome.just_published == true)
       end
 
       def self.warnings_fields(outcome)
