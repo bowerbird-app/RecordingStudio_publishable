@@ -3,8 +3,8 @@
   <%= yield %>
 <% else %>
   <%= flat_pack_modal_screen(modal_id: modal_id, title: @job.title) do %>
-    <% if flash.now[:alert].present? %>
-      <%= render FlatPack::Alert::Component.new(description: flash.now[:alert], style: :danger, class: "mb-4") %>
+    <% if @publishable_screen_alert.present? %>
+      <%= render FlatPack::Alert::Component.new(description: @publishable_screen_alert, style: :danger, class: "mb-4") %>
     <% end %>
     <%= yield %>
   <% end %>

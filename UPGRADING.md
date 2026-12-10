@@ -26,7 +26,7 @@ The check receives `actor:`, `recording:` (the parent page or article, not the n
 
 The gate does not run for unpublish, unschedule, SEO, or social edits. A page that is already live stays live. A denial does not write a row and does not record a publish event.
 
-HTML follows `redirect_to` when the check set one. Otherwise the screen renders again with the reason, or with "This can't go live yet." A modal save returns 422 and shows that text in the modal. JSON from the publish controller returns 403:
+HTML follows `redirect_to` when the check set one. Otherwise the screen renders again with the reason, or with "This can't go live yet." A modal save returns 422 and shows that text once, in the modal. It does not add a toast. Publish now on the page still does. JSON from the publish controller returns 403:
 
 ```json
 { "error": { "code": "paid_plan", "reason": "Publishing is part of the paid plan." } }

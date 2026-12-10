@@ -1175,9 +1175,13 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
           headers: { "Turbo-Frame" => "#{modal_id}-screen" }
 
     assert_response :unprocessable_entity
-    frame = Nokogiri::HTML(response.body).at_css("turbo-frame##{modal_id}-screen")
+    document = Nokogiri::HTML(response.body)
+    frame = document.at_css("turbo-frame##{modal_id}-screen")
     assert frame
     assert_includes frame.text, "Publish at is invalid"
+    frame.remove
+    refute_includes document.text, "Publish at is invalid"
+    refute_includes response.body, "fp-toast-region"
     assert_nil parent_recording.reload.current_publishable&.publish_at
   end
 

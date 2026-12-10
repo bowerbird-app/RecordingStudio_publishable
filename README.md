@@ -345,7 +345,7 @@ end
 
 `actor` is the person making the change. `recording` is the parent recording, not the nested snapshot. `status` and `publish_at` are passed as well. Return `true` to allow, `false` to deny with "This can't go live yet.", or `RecordingStudio::GateDecision.deny` to set a reason, a code, and an optional `redirect_to`. A check that raises is denied. `paid?` is the host's method.
 
-On a denial, an HTML page follows `redirect_to` when the check set one. Otherwise the screen renders again with the reason. A modal save returns 422 and shows that text in the modal. A JSON save from the publish controller returns 403 `{ "error": { "code": "paid_plan", "reason": "..." } }`. The API and MCP return 403 `{ "error": { "code": "forbidden", "message": "..." } }`. `message` is the reason.
+On a denial, an HTML page follows `redirect_to` when the check set one. Otherwise the screen renders again with the reason. A modal save returns 422 and shows that text once, in the modal, without a toast. Publish now on the page still toasts. A JSON save from the publish controller returns 403 `{ "error": { "code": "paid_plan", "reason": "..." } }`. The API and MCP return 403 `{ "error": { "code": "forbidden", "message": "..." } }`. `message` is the reason.
 
 The call is `RecordingStudio::GateRun.call("publishable.publish", actor:, recording:, status:, publish_at:)`. Recording Studio 7.8 or later supplies that API.
 

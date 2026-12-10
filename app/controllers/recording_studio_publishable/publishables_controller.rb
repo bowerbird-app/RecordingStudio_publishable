@@ -508,7 +508,9 @@ module RecordingStudioPublishable
     def render_modal_failure(job, result)
       assign_publishable_form_state
       @job = job
-      flash.now[:alert] = result.error.presence || Copy.t("flashes.save_failed")
+      # The frame draws this alert. A flash would also land in the layout, so the
+      # same reason would show again outside the modal.
+      @publishable_screen_alert = result.error.presence || Copy.t("flashes.save_failed")
       render job.key.to_s, status: :unprocessable_entity
     end
 

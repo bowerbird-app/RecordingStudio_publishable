@@ -61,6 +61,8 @@ class PublishGateControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_equal "text/vnd.turbo-stream.html", response.media_type
     assert_includes response.body, REASON
+    assert_includes response.body, "fp-toast-region"
+    assert_includes response.body, "flat-pack--toast"
     assert_private_draft
     assert_public_missing
   end
@@ -77,9 +79,14 @@ class PublishGateControllerTest < ActionDispatch::IntegrationTest
           headers: { "Turbo-Frame" => "#{modal_id}-screen" }
 
     assert_response :unprocessable_entity
-    frame = Nokogiri::HTML(response.body).at_css("turbo-frame##{modal_id}-screen")
+    document = Nokogiri::HTML(response.body)
+    frame = document.at_css("turbo-frame##{modal_id}-screen")
     assert frame
     assert_includes frame.text, REASON
+    frame.remove
+    refute_includes document.text, REASON
+    refute_includes response.body, "fp-toast-region"
+    refute_includes response.body, "flat-pack--toast"
     assert_nil @parent.reload.current_publishable&.publish_at
     refute @parent.currently_published?
   end
