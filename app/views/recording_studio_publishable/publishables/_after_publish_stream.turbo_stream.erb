@@ -1,0 +1,9 @@
+<% signal = local_assigns[:signal] %>
+<% if signal&.modal? %>
+<turbo-stream action="remove" target="<%= RecordingStudioPublishable::AfterPublish::ROOT_ID %>"></turbo-stream>
+<turbo-stream action="append" targets="body">
+  <template>
+    <%= render RecordingStudioPublishable::AfterPublish::Component.new(signal: signal, open_after: local_assigns[:open_after], toast: false) %>
+  </template>
+</turbo-stream>
+<% end %>

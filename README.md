@@ -119,6 +119,8 @@ Optional `.to` keywords:
 - `public_controller` / `public_action` / `public_layout` — how the public route renders the parent
 - `schedule` — whether schedule controls are enabled (default `true`)
 - `seo` — whether SEO-only tags are enabled (default `true`)
+- `toast` — after this type goes live, `true` shows "Published." and a string shows that line. Omit it for no line
+- `modal` — `:share` opens the share sheet with the live public URL, or a callable `->(recording) { "/live/#{recording.id}" }` loads that path in a navigable modal. Omit it to open nothing
 
 ## Querying published parents
 
@@ -309,6 +311,34 @@ RecordingStudioPublishable.configure do |config|
 end
 ```
 
+## After a page goes live
+
+`toast` and `modal` on `Publishable.to` run only when this request made the page live. The page was not live, the write committed, and it is live now, not scheduled for later.
+
+A type that sets neither is unchanged. The publish control, the success page, and the API response do not grow a toast or a modal.
+
+```ruby
+include RecordingStudio::Capabilities::Publishable.to(
+  public_controller: "articles",
+  public_action: :show,
+  path: "/blogs/:uuid/:slug",
+  toast: true,
+  modal: ->(recording) { "/live/#{recording.id}" }
+)
+```
+
+`toast: true` shows "Published." A string is your own line. `modal: :share` opens the share sheet with the public URL filled in. A callable returns one path on your app. That path is loaded in a Flatpack navigable modal, the same way Schedule, SEO, and Social load when `screens_in_modal` is on. Toast and one modal can both be set.
+
+The publish control's Turbo response opens the modal. When a toast and a modal are both set, the toast waits until that modal closes, so the line does not cover the modal. A toast with no modal still shows immediately. A schedule modal save that publishes now closes that screen first, then opens the after-publish modal. The publish line waits for that modal to close. With no toast configured, the screen still closes on "Saved." A full-page publish still redirects to the success page. The modal is on that page, and the toast follows once it closes. Refreshing the success page does not show them again.
+
+Nothing is shown for a draft, an unpublish, a future go-live, an SEO or social edit, a republish of a page that is already live, or a publish the gate denies. A scheduled go-live runs in a job with nobody present, so that job does not toast, open a modal, or call the host callable.
+
+The share URL and the host path are included only when the recording is live. The callable runs only after the gate has allowed the publish and the write has committed. The path has to start with a single `/`. A bad path is dropped and the publish still succeeds.
+
+Your screen should answer the Turbo Frame request. When the frame id is `publishable-after-publish-screen`, render `flat_pack_modal_screen`. Otherwise render the normal page. If the recording is not live, respond with 404 and do not print the public URL.
+
+JSON, the API, and MCP add `just_published`. It is true when that call made the recording live, and false when it did not. Those responses do not include the toast or the modal.
+
 `EditButtonComponent` merges a host `class:` the same way:
 
 ```erb
@@ -356,6 +386,8 @@ The call is `RecordingStudio::GateRun.call("publishable.publish", actor:, record
 Publishable registers capability actions only when `RecordingStudioApi` is available. The actions are `publish`, `unpublish`, and `update_publishable`. Loading this gem does not enable them on a parent type. You opt in with `capability_actions`. The handlers write as `access_grant.actor`, the Accessible actor on the token's grant. Host `authorize_write` policies that check that actor see the person (or client) with the grant. A write that policy denies raises `InvalidActionInputError`. A publish gate denial raises `AuthorizationError`. Recording Studio API renders that as 403 with `error.code` `forbidden` and `error.message` set to the reason. The check receives the same `access_grant.actor` the write uses. For a client-credentials token that actor is the API client, and the user who owns the client is `actor.owner`. Recording Studio API rejects a token whose grant has no actor before the handler runs.
 
 `publish` on an already live parent succeeds and leaves `publish_at` and `unpublish_at` unchanged. `unpublish` on an already draft, unscheduled parent succeeds with no write. It does not create a publishable child when none exists. A scheduled parent still unpublished to draft. `update_publishable` still saves when the payload is empty or unchanged.
+
+Each of those success bodies includes `just_published`. It is true only when that call made the recording live. A republish, a draft, an unpublish, and a future go-live are false. `public_url` is still empty unless the recording is live. A gate denial uses the API error envelope and does not add `just_published`.
 
 `publish`, `unpublish`, and `update_publishable` carry OpenAPI summaries, action descriptions, and (for `update_publishable`) input field descriptions for MCP pages. That wording talks about this recording, not a specific host type. Hosts can still override title, description, and docs-sidebar group (`tag_suffix`) per type with `override_openapi`.
 

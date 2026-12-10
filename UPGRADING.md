@@ -1,5 +1,42 @@
 # Upgrading
 
+## 1.10.0 — After a page goes live
+
+Install `recording_studio_publishable` 1.10.0. No migration.
+
+Publishing, the publish gate, and the lifecycle events are the same. What is new is optional, per type, and runs only after a person's own request has committed a change from not live to live.
+
+```ruby
+include RecordingStudio::Capabilities::Publishable.to(
+  public_controller: "pages",
+  public_action: :show,
+  toast: true,
+  modal: :share
+)
+```
+
+`toast: true` uses "Published." Pass a string for your own line. `false` or omitting `toast` shows no line.
+
+`modal: :share` opens the existing share sheet and fills in the public URL. `modal:` can instead be a callable that receives the parent recording and returns a path on your app, such as `->(recording) { "/live/#{recording.id}" }`. That path loads in a Flatpack navigable modal. One of those, not both. Omitting `modal` opens nothing.
+
+The two can be set together. The toast then waits until the modal closes, so it does not sit on top of the modal. A toast with no modal still shows immediately. A type that sets neither behaves as it did in 1.9.0.
+
+It runs from the publish control's Turbo response, from a schedule modal save that publishes now (`config.screens_in_modal`), and on the success page after a full-page publish. The success page is the full-page case. A refresh does not show it again.
+
+It does not run for a draft, an unpublish, a future go-live, an SEO or social edit, a republish of a page that is already live, or a publish the gate denies. The window job that makes a scheduled page live has no person sitting there, so it does not toast, open a modal, or call your callable.
+
+The share sheet and your path are built only when the recording is live after the write. Your callable runs only then. Return a path that starts with a single `/`. Anything else is dropped, and the publish still succeeds.
+
+JSON from the publish controller, and the API and MCP snapshot, include `just_published`. It is `true` when that response's write made the recording live, and `false` when it did not. A denied JSON publish from the controller is:
+
+```json
+{ "error": { "code": "paid_plan", "reason": "Publishing is part of the paid plan." }, "just_published": false }
+```
+
+API and MCP denials still use the Recording Studio API error envelope. They do not add `just_published`. The success snapshot always includes the boolean.
+
+Compare [v1.9.0...v1.10.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.9.0...v1.10.0).
+
 ## 1.9.0 — Publish gate
 
 Install `recording_studio_publishable` 1.9.0. No migration.

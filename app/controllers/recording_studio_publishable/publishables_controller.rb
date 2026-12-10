@@ -47,6 +47,7 @@ module RecordingStudioPublishable
     end
 
     def update
+      previous_publishable = publishable_snapshot
       job = current_publish_job
 
       if job.blank?
@@ -64,8 +65,8 @@ module RecordingStudioPublishable
       )
 
       if result.success?
-        return render_json_update if request.format.json?
-        return render_modal_save(job) if modal_save?(job)
+        return render_json_update(previous_publishable) if request.format.json?
+        return render_modal_save(job, previous_publishable) if modal_save?(job)
 
         return redirect_to_job(job, notice: job.notice)
       end
@@ -103,7 +104,11 @@ module RecordingStudioPublishable
           scheduled_for_future: scheduled,
           publish_at_input_value: datetime_input_value_for(publishable.publish_at, publishable),
           unpublish_at_input_value: datetime_input_value_for(publishable.unpublish_at, publishable),
-          time_zone: publishable.time_zone
+          time_zone: publishable.time_zone,
+          just_published: RecordingStudioPublishable::AfterPublish.went_live?(
+            previous: previous_publishable,
+            current: publishable
+          )
         }
         warnings = transition_warnings
         payload[:warnings] = warnings if warnings.any?
@@ -113,12 +118,21 @@ module RecordingStudioPublishable
 
       publishable = @parent_recording.reload.publishable_child_recording&.recordable
       warnings = result.success? ? transition_warnings : []
-      return respond_inline_transition(result, publishable, warnings: warnings) if inline_transition?
+      if inline_transition?
+        return respond_inline_transition(result, publishable, warnings: warnings, previous: previous_publishable)
+      end
 
       return redirect_to_edit(alert: Copy.t("flashes.not_found")) if publishable.blank?
 
-      return redirect_to_publish_success(warnings: warnings) if publish_success_transition?(previous_publishable,
-                                                                                            publishable)
+      if publish_success_transition?(previous_publishable, publishable)
+        return redirect_to_publish_success(
+          warnings: warnings,
+          just_published: RecordingStudioPublishable::AfterPublish.went_live?(
+            previous: previous_publishable,
+            current: publishable
+          )
+        )
+      end
 
       redirect_to_edit(notice: transition_notice(result, warnings: warnings), alert: transition_alert(result))
     end
@@ -210,6 +224,7 @@ module RecordingStudioPublishable
       @recordable_name = parent_page_name
       @public_path = @parent_recording.recordable.respond_to?(:published_url) ? @parent_recording.recordable.published_url : nil
       @public_url = @public_path.present? ? "#{request.protocol}#{request.host_with_port}#{@public_path}" : nil
+      @after_publish_signal = success_after_publish_signal
     end
 
     def parent_page_name
@@ -280,12 +295,13 @@ module RecordingStudioPublishable
       request.get_header("HTTP_ACCEPT").to_s.include?("text/vnd.turbo-stream.html")
     end
 
-    def respond_inline_transition(result, publishable, warnings: [])
+    def respond_inline_transition(result, publishable, warnings: [], previous: nil)
       if result.failure? || publishable.blank?
         message = result.error.presence || Copy.t("flashes.update_failed")
         return render_inline_transition(alert: message, status: :unprocessable_entity)
       end
 
+      assign_inline_after_publish!(previous, publishable)
       render_inline_transition(warnings: warnings)
     end
 
@@ -349,13 +365,15 @@ module RecordingStudioPublishable
       )
     end
 
-    def redirect_to_publish_success(warnings: [])
+    def redirect_to_publish_success(warnings: [], just_published: false)
       flash[:publishable_success] = true
+      flash[:publishable_just_published] = "1" if just_published
       flash[:publishable_warnings] = warnings if warnings.any?
       redirect_to publishable_success_path(recording_id: @parent_recording.id), status: :see_other
     end
 
     def update_without_section
+      previous_publishable = publishable_snapshot
       result = RecordingStudioPublishable::Services::Publishables::Update.call(
         parent_recording: @parent_recording,
         attributes: params.require(:publishable).permit(*capability_publishable_attributes),
@@ -366,10 +384,10 @@ module RecordingStudioPublishable
       return if performed?
       return render json: { error: result.error }, status: :unprocessable_entity if result.failure?
 
-      render_json_update
+      render_json_update(previous_publishable)
     end
 
-    def render_json_update
+    def render_json_update(previous_publishable = nil)
       publishable = @parent_recording.reload.publishable_child_recording&.recordable
       return render json: { error: Copy.t("flashes.not_found") }, status: :unprocessable_entity if publishable.blank?
 
@@ -379,7 +397,11 @@ module RecordingStudioPublishable
         scheduled_for_future: publishable.scheduled_for_future?,
         publish_at_input_value: datetime_input_value_for(publishable.publish_at, publishable),
         unpublish_at_input_value: datetime_input_value_for(publishable.unpublish_at, publishable),
-        time_zone: publishable.time_zone
+        time_zone: publishable.time_zone,
+        just_published: RecordingStudioPublishable::AfterPublish.went_live?(
+          previous: previous_publishable,
+          current: publishable
+        )
       }
     end
 
@@ -422,6 +444,43 @@ module RecordingStudioPublishable
       value.in_time_zone(publishable.effective_time_zone).strftime("%Y-%m-%dT%H:%M")
     end
 
+    def publishable_snapshot
+      @parent_recording.publishable_child_recording&.recordable&.dup
+    end
+
+    def assign_inline_after_publish!(previous, current)
+      signal = after_publish_signal(previous, current)
+      @after_publish_signal = signal
+      @after_publish_toast = signal.modal? ? nil : signal.toast_text
+      @after_publish_with_transition = true
+    end
+
+    def success_after_publish_signal
+      return RecordingStudioPublishable::AfterPublish::Signal.none unless flash[:publishable_just_published]
+      return RecordingStudioPublishable::AfterPublish::Signal.none unless live_publishable?(@publishable)
+
+      after_publish_config.signal_for(recording: @parent_recording, base_url: request.base_url)
+    end
+
+    def after_publish_signal(previous, current)
+      return RecordingStudioPublishable::AfterPublish::Signal.none unless went_live?(previous, current)
+
+      @parent_recording.reload
+      after_publish_config.signal_for(recording: @parent_recording, base_url: request.base_url)
+    end
+
+    def after_publish_config
+      RecordingStudioPublishable::AfterPublish.for(@parent_recording.recordable_type)
+    end
+
+    def went_live?(previous, current)
+      RecordingStudioPublishable::AfterPublish.went_live?(previous: previous, current: current)
+    end
+
+    def live_publishable?(publishable)
+      RecordingStudioPublishable::AfterPublish.live_publishable?(publishable)
+    end
+
     def publish_success_transition?(previous_publishable, current_publishable)
       return false if current_publishable.blank?
       return false if previous_publishable&.published_state?
@@ -451,10 +510,22 @@ module RecordingStudioPublishable
       )
     end
 
-    def render_modal_save(job)
+    def modal_save_toast(signal)
+      return if signal.modal? && signal.toast?
+
+      signal.toast_text.presence || Copy.t("flashes.saved")
+    end
+
+    def render_modal_save(job, previous_publishable)
       @parent_recording.reload
+      current = @parent_recording.publishable_child_recording&.recordable
+      signal = after_publish_signal(previous_publishable, current)
       @modal_id = publishable_screen_modal_id_for(job.key)
-      @modal_toast = Copy.t("flashes.saved")
+      @modal_toast = modal_save_toast(signal)
+      @after_publish_signal = signal
+      @after_publish_open_after = signal.modal? ? @modal_id : nil
+      @after_publish_toast = nil
+      @after_publish_with_transition = false
       @transition_warnings = []
       @transition_alert = nil
       @quick_actions_presenter = quick_actions_presenter_for({})
@@ -467,7 +538,10 @@ module RecordingStudioPublishable
 
       message = RecordingStudioPublishable::PublishGate.message(decision)
       if request.format.json?
-        render json: { error: { code: denial_code(decision), reason: message } }, status: :forbidden
+        render json: {
+          error: { code: denial_code(decision), reason: message },
+          just_published: false
+        }, status: :forbidden
       elsif job && modal_save?(job)
         render_modal_failure(job, result)
       elsif decision.redirect_to.present?

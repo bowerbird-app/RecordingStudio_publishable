@@ -64,6 +64,10 @@ class PublishGateTest < ActionDispatch::IntegrationTest
     assert_equal @user, seen[:actor].owner
     assert_nil @article.reload.publishable_child_recording
     refute @article.currently_published?
+    refute_includes response.body, "just_published"
+    refute_includes response.body, "public_url"
+    refute_includes response.body, "/blogs/"
+    refute_includes response.body, "/live/"
   end
 
   test "api schedule denial returns forbidden and leaves the page private" do
@@ -80,6 +84,9 @@ class PublishGateTest < ActionDispatch::IntegrationTest
     assert_equal REASON, body.dig("error", "message")
     assert_nil @article.reload.current_publishable
     refute @article.currently_published?
+    refute_includes response.body, "just_published"
+    refute_includes response.body, "public_url"
+    refute_includes response.body, "/live/"
   end
 
   test "api unpublish still works while a deny check is registered" do

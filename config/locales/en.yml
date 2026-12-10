@@ -117,6 +117,7 @@ en:
         publish_denied: This can't go live yet.
         not_found: Publishable not found
         status_updated: Publishable status updated
+        published: Published.
         published_just_now: Published just now
         scheduled_in: "Scheduled to publish in %{distance}"
         published_ago: "Published %{distance} ago"

@@ -249,6 +249,7 @@ class PublishableApiTest < Minitest::Test
       assert_includes description, "public_path"
       assert_includes description, "public_url"
       assert_includes description, "default_url_options"
+      assert_includes description, "just_published"
     end
 
     RecordingStudioPublishable::Api::PublishableSnapshot::FIELDS.each_value do |field|
@@ -318,6 +319,7 @@ class PublishableApiTest < Minitest::Test
     assert_equal "string", properties.dig(:public_url, :type)
     assert_equal true, properties.dig(:public_url, :nullable)
     assert_includes properties.dig(:public_url, :description), "default_url_options"
+    assert_equal "boolean", properties.dig(:just_published, :type)
     assert_equal %w[draft published scheduled], properties.dig(:status, :enum)
     assert_equal(
       RecordingStudioPublishable::Api::PublishableSnapshot::FIELDS.dig(:status, :description),

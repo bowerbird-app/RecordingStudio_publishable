@@ -100,6 +100,9 @@ class PublishGateControllerTest < ActionDispatch::IntegrationTest
     body = JSON.parse(response.body)
     assert_equal "paid_plan", body.dig("error", "code")
     assert_equal REASON, body.dig("error", "reason")
+    assert_equal false, body.fetch("just_published")
+    refute_includes response.body, "/blogs/"
+    refute_includes response.body, "/live/"
     assert_nil @parent.reload.publishable_child_recording
   end
 
@@ -117,6 +120,9 @@ class PublishGateControllerTest < ActionDispatch::IntegrationTest
     body = JSON.parse(response.body)
     assert_equal "paid_plan", body.dig("error", "code")
     assert_equal REASON, body.dig("error", "reason")
+    assert_equal false, body.fetch("just_published")
+    refute_includes response.body, "/blogs/"
+    refute_includes response.body, "/live/"
     refute @parent.reload.currently_published?
   end
 
@@ -130,6 +136,30 @@ class PublishGateControllerTest < ActionDispatch::IntegrationTest
     assert @parent.reload.current_publishable.draft_state?
     refute @parent.currently_published?
     assert_public_missing
+  end
+
+  test "a denied turbo publish does not toast, open a modal, or ask the host for a path" do
+    draft_slug!
+    calls = []
+    previous = RecordingStudio.capability_options(:publishable, for: Article).to_h.symbolize_keys
+    modal = lambda { |recording|
+      calls << recording
+      "/live/#{recording.id}"
+    }
+    RecordingStudio.set_capability_options(:publishable, on: Article, **previous.merge(toast: true, modal: modal))
+    register_denial
+
+    patch transition_path("publish"), headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
+    assert_response :unprocessable_entity
+    assert_empty calls
+    refute_includes response.body, "Published."
+    refute_includes response.body, "publishable-after-publish"
+    refute_includes response.body, "/live/"
+    refute_includes response.body, "/blogs/"
+    refute @parent.reload.currently_published?
+  ensure
+    RecordingStudio.set_capability_options(:publishable, on: Article, **previous) if previous
   end
 
   test "an already live page stays on the public route when publish is denied" do

@@ -5,6 +5,8 @@ class Page < ApplicationRecord
     public_controller: "pages",
     public_action: :show,
     schedule: true,
-    seo: true
+    seo: true,
+    toast: true,
+    modal: :share
   )
 end

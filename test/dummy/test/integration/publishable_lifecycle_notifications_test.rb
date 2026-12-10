@@ -215,6 +215,38 @@ class PublishableLifecycleNotificationsTest < ActiveSupport::TestCase
     refute @parent_recording.reload.currently_published?
   end
 
+  test "a scheduled go-live does not ask the host what to show" do
+    calls = []
+    previous = RecordingStudio.capability_options(:publishable, for: Article).to_h.symbolize_keys
+    modal = lambda { |recording|
+      calls << recording.id
+      "/live/#{recording.id}"
+    }
+    RecordingStudio.set_capability_options(:publishable, on: Article, **previous.merge(toast: true, modal: modal))
+
+    freeze_time do
+      publish_at = 2.days.from_now
+      result = update_publishable(
+        slug: "quiet-kit",
+        status: "published",
+        publish_at: publish_at,
+        time_zone: "UTC"
+      )
+      assert result.success?
+      assert_empty calls
+
+      travel publish_at - Time.current
+      RecordingStudioPublishable::WindowTransitionJob.perform_now(
+        @parent_recording.id, "publish", publish_at.iso8601
+      )
+
+      assert_empty calls
+      assert @parent_recording.reload.currently_published?
+    end
+  ensure
+    RecordingStudio.set_capability_options(:publishable, on: Article, **previous) if previous
+  end
+
   test "failed update does not emit" do
     result = update_publishable(slug: "broken-kit", status: "published", publish_at: "not-a-time")
 

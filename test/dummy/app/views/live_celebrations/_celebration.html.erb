@@ -1,0 +1,4 @@
+<%= render FlatPack::Stack::Component.new(gap: :md) do %>
+  <%= render FlatPack::Text::Component.new(text: "Anyone with the link can see it.") %>
+  <%= render FlatPack::Button::Component.new(text: "View", href: @public_url, style: :primary, size: :md) %>
+<% end %>

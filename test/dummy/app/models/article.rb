@@ -6,7 +6,9 @@ class Article < ApplicationRecord
     public_action: :show,
     path: "/blogs/:uuid/:slug",
     schedule: true,
-    seo: true
+    seo: true,
+    toast: true,
+    modal: ->(recording) { "/live/#{recording.id}" }
   )
 
   def publishable_description

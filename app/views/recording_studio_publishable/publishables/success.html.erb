@@ -1,3 +1,7 @@
+<% if @after_publish_signal&.toast? || @after_publish_signal&.modal? %>
+  <%= render RecordingStudioPublishable::AfterPublish::Component.new(signal: @after_publish_signal, toast: true) %>
+<% end %>
+
 <% publishable_management_nav(
   title: publishable_t("success.title"),
   subtitle: @recordable_name,

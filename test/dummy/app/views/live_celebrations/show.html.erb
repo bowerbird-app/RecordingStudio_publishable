@@ -1,0 +1,8 @@
+<% if @modal_id.present? %>
+  <%= flat_pack_modal_screen(modal_id: @modal_id, title: "You're live!") do %>
+    <%= render "celebration" %>
+  <% end %>
+<% else %>
+  <% dummy_page_nav(title: "You're live!", subtitle: @page_name, back_url: root_path, close_url: root_path) %>
+  <%= render "celebration" %>
+<% end %>

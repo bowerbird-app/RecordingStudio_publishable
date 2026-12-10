@@ -102,6 +102,7 @@ module RecordingStudioPublishable
       "flashes.publish_denied" => "This can't go live yet.",
       "flashes.not_found" => "Publishable not found",
       "flashes.status_updated" => "Publishable status updated",
+      "flashes.published" => "Published.",
       "flashes.published_just_now" => "Published just now",
       "flashes.scheduled_in" => "Scheduled to publish in %{distance}",
       "flashes.published_ago" => "Published %{distance} ago",

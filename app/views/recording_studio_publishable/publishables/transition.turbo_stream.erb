@@ -1,7 +1,7 @@
 <% presenter = @quick_actions_presenter %>
 <% dropdown = presenter.with_renderer("dropdown") %>
 <% list = presenter.with_renderer("list") %>
-<% notice = RecordingStudioPublishable::QuickActions::NoticeComponent.new(alert: presenter.alert, warnings: @transition_warnings) %>
+<% notice = RecordingStudioPublishable::QuickActions::NoticeComponent.new(alert: presenter.alert, warnings: @transition_warnings, success: @after_publish_toast) %>
 <% if notice.render? %>
 <turbo-stream action="append" targets="body">
   <template>
@@ -24,3 +24,6 @@
     <%= render RecordingStudioPublishable::QuickActions::ListBodyComponent.new(presenter: list) %>
   </template>
 </turbo-stream>
+<% if @after_publish_with_transition %>
+<%= render "recording_studio_publishable/publishables/after_publish_stream", signal: @after_publish_signal, open_after: nil %>
+<% end %>

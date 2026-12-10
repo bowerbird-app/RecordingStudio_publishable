@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-10
+
+### Added
+- A host can say what happens after a person's own publish makes a page live. On `Publishable.to`, `toast: true` shows "Published." and `toast: "It's up."` shows that line. `modal: :share` opens the share sheet with the live public URL. `modal:` can also be a callable that returns a host path, loaded in a Flatpack navigable modal. Toast and one modal can combine. When both are set, the toast waits until the modal closes. A type that omits both is unchanged.
+- JSON, API, and MCP responses include `just_published`. It is true only when that call made the recording live.
+
+### Upgrade notes
+- Bump to `1.10.0`. No migration. Leave `toast` and `modal` off and publishing looks the same as 1.9.0. A plain HTML publish that reaches the success page shows the modal there, and the toast after the modal closes. Inline Turbo does the same in that response. A toast with no modal still shows immediately. A modal save that makes the page live closes the screen, then opens the after-publish modal. The publish line waits until that modal closes. With no toast configured, the screen still closes on "Saved." Scheduled go-lives, drafts, unpublish, SEO, social, republish, and a denied publish do not. See UPGRADING.
+- Compare [v1.9.0...v1.10.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.9.0...v1.10.0).
+
 ## [1.9.0] - 2026-12-10
 
 ### Added

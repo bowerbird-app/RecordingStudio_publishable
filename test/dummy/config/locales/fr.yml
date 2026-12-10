@@ -157,6 +157,7 @@ fr:
         publish_denied: Ceci ne peut pas encore être mis en ligne.
         not_found: Page introuvable
         status_updated: État de publication mis à jour
+        published: Publié.
         published_just_now: Publié à l’instant
         scheduled_in: "Publication prévue dans %{distance}"
         published_ago: "Publié il y a %{distance}"

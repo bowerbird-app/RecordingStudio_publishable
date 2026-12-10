@@ -2,17 +2,19 @@
 
 module RecordingStudioPublishable
   module QuickActions
-    # A failed inline publish, or a warning after one that worked, shown as toasts.
-    # The region is fixed, so the message stays visible inside a page nav.
+    # A failed inline publish, a warning after one that worked, or the
+    # after-publish line, shown as toasts. The region is fixed, so the message
+    # stays visible inside a page nav.
     class NoticeComponent < ViewComponent::Base
-      def initialize(alert: nil, warnings: [])
+      def initialize(alert: nil, warnings: [], success: nil)
         super()
         @alert = alert.presence
         @warnings = Array(warnings).filter_map { |warning| warning.to_s.presence }
+        @success = success.presence
       end
 
       def render?
-        alert.present? || warnings.any?
+        alert.present? || warnings.any? || success.present?
       end
 
       def call
@@ -23,12 +25,13 @@ module RecordingStudioPublishable
 
       private
 
-      attr_reader :alert, :warnings
+      attr_reader :alert, :warnings, :success
 
       def toasts
         pieces = []
         pieces << toast(alert, :danger) if alert.present?
         warnings.each { |warning| pieces << toast(warning, :warning) }
+        pieces << toast(success, :success) if success.present?
         pieces
       end
 

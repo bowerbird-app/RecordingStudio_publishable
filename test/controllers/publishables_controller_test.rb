@@ -45,6 +45,9 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_includes response.body, "Published!"
+    assert_publish_line_waits_for_the_modal(response.body, "Published.")
+    assert_includes response.body, "/live/#{parent_recording.id}"
+    assert_includes response.body, "publishable-after-publish"
     assert_includes response.body, "Spring Release Notes"
     assert_select "select[name=locale]", count: 0
     refute_includes response.body, "Change language"
@@ -220,6 +223,7 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     body = JSON.parse(response.body)
     assert_equal "published", body.fetch("status")
+    assert_equal true, body.fetch("just_published")
     refute body.key?("warnings")
   end
 
@@ -441,8 +445,12 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "text/vnd.turbo-stream.html", response.media_type
     assert_targets parent_recording, :state, :menu_items
     refute_includes response.body, "publishable-quick-actions-alert"
-    refute_includes response.body, "fp-toast-region"
-    refute_match(/<turbo-stream[^>]*\starget="/, response.body)
+    assert_publish_line_waits_for_the_modal(response.body, "Published.")
+    assert_includes response.body, "publishable-after-publish"
+    assert_includes response.body, "/live/#{parent_recording.id}"
+    assert_includes response.body, "publishable-after-publish-screen"
+    refute_includes response.body, "publishable-share-url-value"
+    assert_only_after_publish_uses_a_single_target
     assert_includes CGI.unescapeHTML(response.body), "Published"
     assert_includes response.body, "Unpublish"
     assert_includes response.body, "View"
@@ -451,6 +459,220 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     refute_includes CGI.unescapeHTML(response.body), "It's live."
     refute_includes response.body, "Published!"
     assert parent_recording.reload.current_publishable.currently_published?
+  end
+
+  test "a turbo publish of a page opens the share sheet with the live url" do
+    parent_recording = build_page_parent(title: "Share this page")
+
+    patch turbo_publish_path(parent_recording), headers: turbo_headers
+
+    assert_response :success
+    assert_publish_line_waits_for_the_modal(response.body, "Published.")
+    assert_includes response.body, "publishable-share-url-value"
+    assert_includes response.body, public_url_for(parent_recording)
+    assert_includes response.body, "publishable-after-publish"
+    refute_includes response.body, "/live/"
+    assert parent_recording.reload.currently_published?
+  end
+
+  test "a custom toast replaces the default line" do
+    parent_recording = build_page_parent(title: "Custom toast page")
+
+    with_after_publish(Page, toast: "It's up.", modal: :share) do
+      patch turbo_publish_path(parent_recording), headers: turbo_headers
+    end
+
+    assert_response :success
+    assert_publish_line_waits_for_the_modal(response.body, "It's up.")
+    page = CGI.unescapeHTML(response.body)
+    refute_includes page, "Published."
+    assert_includes page, public_url_for(parent_recording)
+  end
+
+  test "a toast with no modal is shown immediately" do
+    parent_recording = build_page_parent(title: "Toast only")
+
+    with_after_publish(Page, toast: true, modal: false) do
+      patch turbo_publish_path(parent_recording), headers: turbo_headers
+    end
+
+    assert_response :success
+    assert_publish_line_is_live(response.body, "Published.")
+    refute_includes response.body, "publishable-after-publish"
+    assert parent_recording.reload.currently_published?
+  end
+
+  test "a type with no after-publish config stays quiet" do
+    parent_recording = build_publishable_parent(title: "Quiet publish")
+
+    without_after_publish(Article) do
+      patch turbo_publish_path(parent_recording), headers: turbo_headers
+    end
+
+    assert_response :success
+    refute_includes response.body, "fp-toast-region"
+    refute_includes response.body, "publishable-after-publish"
+    refute_includes response.body, "/live/"
+    refute_includes response.body, "Published!"
+    assert parent_recording.reload.currently_published?
+  end
+
+  test "publishing an already live page does not toast or open a modal" do
+    parent_recording = build_publishable_parent(title: "Already live")
+    publish_parent_recording!(parent_recording)
+    calls = []
+
+    with_modal_counter(Article, calls) do
+      patch turbo_publish_path(parent_recording), headers: turbo_headers
+    end
+
+    assert_response :success
+    assert_empty calls
+    refute_includes response.body, "fp-toast-region"
+    refute_includes response.body, "publishable-after-publish"
+    refute_includes response.body, "/live/"
+    assert_includes response.body, "Unpublish"
+  end
+
+  test "unpublish does not toast or open a modal" do
+    parent_recording = build_publishable_parent(title: "Take it down")
+    publish_parent_recording!(parent_recording)
+    calls = []
+
+    with_modal_counter(Article, calls) do
+      patch turbo_publish_path(parent_recording, transition: "unpublish"), headers: turbo_headers
+    end
+
+    assert_response :success
+    assert_empty calls
+    refute_includes response.body, "Published."
+    refute_includes response.body, "publishable-after-publish"
+    refute_includes response.body, "/live/"
+    assert parent_recording.reload.current_publishable.draft_state?
+  end
+
+  test "json republish reports just_published false and no public url field" do
+    parent_recording = build_publishable_parent(title: "Json again")
+    publish_parent_recording!(parent_recording)
+
+    patch turbo_publish_path(parent_recording), as: :json
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal false, body.fetch("just_published")
+    refute body.key?("public_url")
+    refute_includes response.body, "/live/"
+  end
+
+  test "a modal publish now closes the screen and opens the host modal" do
+    parent_recording = build_publishable_parent(title: "Publish from the schedule")
+    modal_id = screen_modal_id(parent_recording, "schedule")
+    publish_at = 1.hour.ago.utc.strftime("%Y-%m-%dT%H:%M")
+    calls = []
+
+    with_modal_counter(Article, calls) do
+      patch recording_studio_publishable.publishable_path(recording_id: parent_recording.id),
+            params: { section: "schedule", publishable: { publish_at: publish_at, time_zone: "UTC" } },
+            headers: { "Turbo-Frame" => "#{modal_id}-screen" }
+    end
+
+    assert_response :success
+    assert_equal [parent_recording], calls
+    assert_includes response.body, %(action="flat_pack_modal_close")
+    assert_includes response.body, %(target="#{modal_id}")
+    assert_publish_line_waits_for_the_modal(response.body, "Published.")
+    refute_includes response.body, "Saved."
+    assert_includes response.body, "/live/#{parent_recording.id}"
+    assert_includes response.body, %(publishable-after-publish-after-value="#{modal_id}")
+    close_at = response.body.index("flat_pack_modal_close")
+    open_at = response.body.index("publishable-after-publish-root")
+    assert close_at < open_at
+    assert parent_recording.reload.currently_published?
+    refute parent_recording.scheduled_for_future?
+  end
+
+  test "a modal seo save does not toast a publish or open a modal" do
+    parent_recording = build_publishable_parent(title: "Search only")
+    publish_parent_recording!(parent_recording)
+    modal_id = screen_modal_id(parent_recording, "search")
+    calls = []
+
+    with_modal_counter(Article, calls) do
+      patch recording_studio_publishable.publishable_path(recording_id: parent_recording.id),
+            params: { section: "search", publishable: { seo_title: "Search title", slug: "search-only" } },
+            headers: { "Turbo-Frame" => "#{modal_id}-screen" }
+    end
+
+    assert_response :success
+    assert_empty calls
+    assert_includes response.body, "Saved."
+    refute_includes response.body, "Published."
+    refute_includes response.body, "publishable-after-publish"
+    refute_includes response.body, "/live/"
+  end
+
+  test "a host path that is not on this app is dropped" do
+    parent_recording = build_publishable_parent(title: "Bad path")
+
+    with_after_publish(Article, toast: true, modal: ->(_recording) { "https://evil.test/live" }) do
+      patch turbo_publish_path(parent_recording), headers: turbo_headers
+    end
+
+    assert_response :success
+    assert_includes response.body, "Published."
+    refute_includes response.body, "evil.test"
+    refute_includes response.body, "publishable-after-publish-screen"
+    assert parent_recording.reload.currently_published?
+  end
+
+  test "a host callable that raises still publishes" do
+    parent_recording = build_publishable_parent(title: "Callable blows up")
+
+    with_after_publish(Article, toast: true, modal: ->(_recording) { raise "no path" }) do
+      patch turbo_publish_path(parent_recording), headers: turbo_headers
+    end
+
+    assert_response :success
+    assert_includes response.body, "Published."
+    refute_includes response.body, "no path"
+    refute_includes response.body, "publishable-after-publish-screen"
+    assert parent_recording.reload.currently_published?
+  end
+
+  test "the celebration screen shows the live link and hides everything else" do
+    parent_recording = build_publishable_parent(title: "Celebrate")
+    publish_parent_recording!(parent_recording)
+    url = public_url_for(parent_recording)
+
+    get live_celebration_path(parent_recording)
+    assert_response :success
+    assert_includes CGI.unescapeHTML(response.body), "You're live!"
+    assert_includes response.body, url
+
+    get live_celebration_path(parent_recording),
+        headers: { "Turbo-Frame" => "publishable-after-publish-screen" }
+    assert_response :success
+    assert_includes response.body, "publishable-after-publish-screen"
+    assert_includes CGI.unescapeHTML(response.body), "You're live!"
+    assert_includes response.body, url
+
+    draft = build_publishable_parent(title: "Not yet")
+    get live_celebration_path(draft)
+    assert_response :not_found
+    assert_empty response.body
+
+    scheduled = build_publishable_parent(title: "Later")
+    schedule_parent_recording!(scheduled)
+    get live_celebration_path(scheduled)
+    assert_response :not_found
+    assert_empty response.body
+
+    viewer = person_with_role(parent_recording, email: "publishables-celebrate-viewer@example.com", role: :view)
+    sign_in viewer
+    get live_celebration_path(parent_recording)
+    assert_response :not_found
+    assert_empty response.body
+    refute_includes response.body, url
   end
 
   test "a failed turbo publish appends a toast with the error" do
@@ -480,6 +702,8 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(action="append")
     assert_includes response.body, %(targets="body")
     refute_includes response.body, "publishable-quick-actions-alert"
+    refute_includes response.body, "publishable-after-publish"
+    refute_includes response.body, "/live/"
     assert_includes log.string, "RuntimeError"
     assert_includes log.string, "storage offline"
     assert_includes log.string, "update.rb:28"
@@ -501,8 +725,9 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, 'name="button_size"'
     assert_includes response.body, 'value="sm"'
-    refute_includes response.body, "button-padding-y-md"
-    refute_includes response.body, "button-padding-y-sm"
+    controls = response.body.split('target="publishable-after-publish-root"').first
+    refute_includes controls, "button-padding-y-md"
+    refute_includes controls, "button-padding-y-sm"
     assert parent_recording.reload.current_publishable.currently_published?
   end
 
@@ -531,7 +756,7 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "host-publish-button", document.at_css("input[name='button_class']")["value"]
     assert_equal "host-publish-menu", document.at_css("input[name='menu_class']")["value"]
     assert_includes document.at_css("input[name='quick_actions_states']")["value"], "bell"
-    refute_match(/<turbo-stream[^>]*\starget="/, response.body)
+    assert_only_after_publish_uses_a_single_target
     assert_targets parent_recording, :state
     assert parent_recording.reload.current_publishable.currently_published?
   end
@@ -572,7 +797,7 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_targets parent_recording, :list, :state, :menu_items
-    refute_match(/<turbo-stream[^>]*\starget="/, response.body)
+    assert_only_after_publish_uses_a_single_target
     refute_includes response.body, "publishable-quick-actions-alert"
     assert_includes CGI.unescapeHTML(response.body), "Published"
     document = Nokogiri::HTML(response.body)
@@ -1154,6 +1379,9 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(action="flat_pack_modal_close")
     assert_includes response.body, %(target="#{modal_id}")
     assert_includes response.body, "Saved."
+    refute_includes response.body, "Published."
+    refute_includes response.body, "publishable-after-publish"
+    refute_includes response.body, "/live/"
     state_target = RecordingStudioPublishable::QuickActions::Presenter.targets_selector(modal_parent, :state)
     menu_target = RecordingStudioPublishable::QuickActions::Presenter.targets_selector(modal_parent, :menu_items)
     assert_includes response.body, %(targets="#{state_target}")
@@ -1266,6 +1494,66 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     RecordingStudio::Recording.create!(recordable: attachment, parent_recording: publishable_recording)
   end
 
+  def build_page_parent(title:)
+    root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Publishable workspace"))
+    page = Page.create!(title: title)
+    parent_recording = RecordingStudio::Recording.create!(recordable: page, parent_recording: root)
+    grant_edit_access!(root)
+    parent_recording
+  end
+
+  def schedule_parent_recording!(parent_recording)
+    RecordingStudioPublishable::Services::Publishables::Update.call(
+      parent_recording: parent_recording,
+      actor: @user,
+      attributes: { slug: "later", status: "published", publish_at: 2.days.from_now, time_zone: "UTC" }
+    ).value!
+  end
+
+  def turbo_publish_path(parent_recording, transition: "publish")
+    recording_studio_publishable.transition_recording_publishable_path(
+      recording_id: parent_recording.id,
+      transition: transition,
+      inline: 1
+    )
+  end
+
+  def turbo_headers
+    { "Accept" => "text/vnd.turbo-stream.html" }
+  end
+
+  def public_url_for(parent_recording)
+    RecordingStudioPublishable::ShareButtonUrl.absolute(parent_recording.reload, base_url: "http://www.example.com")
+  end
+
+  def live_celebration_path(parent_recording)
+    "/live/#{parent_recording.id}"
+  end
+
+  def with_after_publish(recordable_class, **overrides)
+    previous = RecordingStudio.capability_options(:publishable, for: recordable_class).to_h.symbolize_keys
+    RecordingStudio.set_capability_options(:publishable, on: recordable_class, **previous.merge(overrides))
+    yield
+  ensure
+    RecordingStudio.set_capability_options(:publishable, on: recordable_class, **previous) if previous
+  end
+
+  def without_after_publish(recordable_class)
+    previous = RecordingStudio.capability_options(:publishable, for: recordable_class).to_h.symbolize_keys
+    RecordingStudio.set_capability_options(:publishable, on: recordable_class, **previous.except(:toast, :modal))
+    yield
+  ensure
+    RecordingStudio.set_capability_options(:publishable, on: recordable_class, **previous) if previous
+  end
+
+  def with_modal_counter(recordable_class, calls, &)
+    modal = lambda { |recording|
+      calls << recording
+      "/live/#{recording.id}"
+    }
+    with_after_publish(recordable_class, modal: modal, &)
+  end
+
   def build_publishable_parent(title:)
     root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Publishable workspace"))
     parent_recording = RecordingStudio::Recording.create!(recordable: Article.create!(title: title),
@@ -1293,6 +1581,31 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
       alias_method :revise, :revise_before_failure_test
       remove_method :revise_before_failure_test
     end
+  end
+
+  def assert_publish_line_waits_for_the_modal(body, line)
+    document = Nokogiri::HTML.fragment(body)
+    held = document.css("template[data-publishable-after-publish-toast]")
+    assert_equal 1, held.size
+    assert_includes held.first.inner_html, "fp-toast-region"
+    assert_includes CGI.unescapeHTML(held.first.inner_html), line
+
+    held.remove
+    visible = CGI.unescapeHTML(document.to_html)
+    refute_includes visible, "fp-toast-region"
+    refute_includes visible, line
+  end
+
+  def assert_publish_line_is_live(body, line)
+    document = Nokogiri::HTML.fragment(body)
+    assert_empty document.css("template[data-publishable-after-publish-toast]")
+    assert_includes body, "fp-toast-region"
+    assert_includes CGI.unescapeHTML(body), line
+  end
+
+  def assert_only_after_publish_uses_a_single_target
+    targets = response.body.scan(/<turbo-stream[^>]*\starget="([^"]+)"/).flatten
+    assert_equal ["publishable-after-publish-root"], targets
   end
 
   def assert_targets(recording, *parts)

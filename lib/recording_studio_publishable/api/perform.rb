@@ -3,13 +3,14 @@
 module RecordingStudioPublishable
   module Api
     module Perform
-      Outcome = Data.define(:parent, :child_recording, :publishable, :warnings) do
-        def initialize(parent:, child_recording:, publishable:, warnings: [])
+      Outcome = Data.define(:parent, :child_recording, :publishable, :warnings, :just_published) do
+        def initialize(parent:, child_recording:, publishable:, warnings: [], just_published: false)
           super(
             parent: parent,
             child_recording: child_recording,
             publishable: publishable,
-            warnings: Array(warnings).map(&:to_s).freeze
+            warnings: Array(warnings).map(&:to_s).freeze,
+            just_published: just_published == true
           )
         end
       end
@@ -29,8 +30,9 @@ module RecordingStudioPublishable
       class << self
         def apply(context, action_name)
           refuse_child!(context, action_name)
+          previous = context.recording.publishable_child_recording&.recordable&.dup
           result = call_service(Api::ACTIONS.fetch(action_name), context)
-          return success_outcome(context, result, action_name) if result.success?
+          return success_outcome(context, result, action_name, previous) if result.success?
 
           raise_publish_denial!(result)
           message = result.error.to_s
@@ -62,15 +64,25 @@ module RecordingStudioPublishable
           )
         end
 
-        def success_outcome(context, result, action_name)
+        def success_outcome(context, result, action_name, previous)
           child = result.value
           parent = context.recording
+          publishable = child&.recordable
           Outcome.new(
             parent: parent,
             child_recording: child,
-            publishable: child&.recordable,
-            warnings: RecordingStudioPublishable.warnings_for(recording: parent, action: action_name)
+            publishable: publishable,
+            warnings: warnings_for(parent, action_name),
+            just_published: went_live?(previous, publishable)
           )
+        end
+
+        def warnings_for(parent, action_name)
+          RecordingStudioPublishable.warnings_for(recording: parent, action: action_name)
+        end
+
+        def went_live?(previous, publishable)
+          RecordingStudioPublishable::AfterPublish.went_live?(previous: previous, current: publishable)
         end
 
         def raise_publish_denial!(result)
