@@ -8,6 +8,11 @@ viewer_user = User.find_or_create_by!(email: "viewer@admin.com") do |u|
   u.password_confirmation = "Password"
 end
 
+free_user = User.find_or_create_by!(email: "free@admin.com") do |u|
+  u.password = "Password"
+  u.password_confirmation = "Password"
+end
+
 workspace = Workspace.find_or_create_by!(name: "Studio Workspace")
 folder = Folder.find_or_create_by!(name: "Product Docs")
 page = Page.find_or_create_by!(title: "Launch Checklist")
@@ -47,6 +52,12 @@ if defined?(RecordingStudioAccessible)
     recording: root_recording,
     actor: viewer_user,
     role: :view,
+    manager_actor: admin_user
+  )
+  RecordingStudioAccessible.grant_access(
+    recording: root_recording,
+    actor: free_user,
+    role: :edit,
     manager_actor: admin_user
   )
 end
@@ -116,6 +127,7 @@ article_publishable_recording = RecordingStudioPublishable::Services::Publishabl
 
 puts "Seeded: admin@admin.com / Password"
 puts "Seeded: viewer@admin.com / Password"
+puts "Seeded: free@admin.com / Password (can edit, cannot publish in development)"
 puts "Seeded: Workspace '#{workspace.name}' with root recording ##{root_recording.id}"
 puts "Seeded: Page '#{page.title}' with publishable child ##{publishable_recording.id}"
 puts "Seeded: Page '#{hidden_page.title}' published with noindex"

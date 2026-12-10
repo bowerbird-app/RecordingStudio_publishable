@@ -24,7 +24,9 @@ module RecordingStudioPublishable
           "and share fields) live on a nested snapshot for this recording. Run this on the recording you want live, " \
           "not on that nested snapshot. The recording must already exist. Pass its id in the path; use the id from " \
           "list or show for this type. Send no body fields. A missing, trashed, or wrong-type id is rejected as not " \
-          "found. Running this on the nested snapshot is rejected. A write the host refuses is rejected. If this " \
+          "found. Running this on the nested snapshot is rejected. A write the host refuses is rejected. The " \
+          "publish gate can also refuse a new go-live. That response is forbidden and its message is the host's " \
+          "reason. If this " \
           "recording is already live (published, go-live time blank or already due, unpublish time blank or still " \
           "ahead), the call succeeds and leaves those times unchanged. If it is a draft, scheduled for later, or " \
           "past its unpublish time, it becomes live now, go-live is set to now, and the unpublish time is cleared. " \
@@ -59,7 +61,9 @@ module RecordingStudioPublishable
           "URL-safe segments and is not rejected. Unknown fields, an invalid date or time, an unpublish time " \
           "that is not later than go-live when both are set and the record is " \
           "published, or a social image id that is not an image attachment on that nested snapshot, are rejected. " \
-          "A write the host refuses is rejected. If the payload is empty or unchanged, the call still saves. When " \
+          "A write the host refuses is rejected. The publish gate can refuse a new go-live or a change to the " \
+          "go-live time. That response is forbidden and its message is the host's reason. If the payload is empty " \
+          "or unchanged, the call still saves. When " \
           "scheduling is off for this type, publish_at, unpublish_at, and time_zone are not stored. When search " \
           "fields are off for this type, seo_title and seo_description are not stored. Returns this recording with " \
           "its publishable fields. #{PUBLIC_PAGE_RESULT}",
@@ -216,7 +220,10 @@ module RecordingStudioPublishable
         def openapi_responses(spec)
           {
             "200" => success_response(spec),
-            "403" => { description: "API access does not have the edit role." },
+            "403" => {
+              description: "API access does not have the edit role. publish and update_publishable also return " \
+                           "forbidden when the publish gate denies them. The message is the host's reason."
+            },
             "422" => { description: "Publishable input is invalid." }
           }
         end

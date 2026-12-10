@@ -301,7 +301,8 @@ class PublishableApiTest < Minitest::Test
     assert_equal SUMMARIES.fetch(name), openapi.fetch(:summary)
     assert_equal DESCRIPTIONS.fetch(name), openapi.fetch(:description)
     assert_equal SUCCESS_DESCRIPTIONS.fetch(name), openapi.dig(:responses, "200", :description)
-    assert_equal "API access does not have the edit role.", openapi.dig(:responses, "403", :description)
+    assert_includes openapi.dig(:responses, "403", :description), "API access does not have the edit role."
+    assert_includes openapi.dig(:responses, "403", :description), "publish gate"
     assert_equal "Publishable input is invalid.", openapi.dig(:responses, "422", :description)
     refute schema.key?(:$ref)
     RecordingStudioPublishable::Api::PublishableSnapshot.schema_properties.each_key do |key|

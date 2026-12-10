@@ -8,7 +8,13 @@ class RecordingStudioPublishableTest < Minitest::Test
 
     upgrading = File.read(File.expand_path("../UPGRADING.md", __dir__))
 
-    assert_equal "1.8.1", ::RecordingStudioPublishable::VERSION
+    assert_equal "1.9.0", ::RecordingStudioPublishable::VERSION
+    assert_includes upgrading, "## 1.9.0"
+    assert_includes upgrading, "No migration."
+    assert_includes changelog, "## [1.9.0]"
+    assert_includes changelog, "Bump to `1.9.0`."
+    assert_includes changelog, "compare/v1.8.1...v1.9.0"
+    assert_includes changelog, "publishable.publish"
     assert_includes upgrading, "## 1.8.1"
     assert_includes upgrading, "No migration."
     assert_includes changelog, "## [1.8.1]"
@@ -77,6 +83,8 @@ class RecordingStudioPublishableTest < Minitest::Test
     assert_includes readme_source, "config.warnings_for"
     assert_includes readme_source, "RecordingStudioPublishable.warnings_for"
     assert_includes readme_source, "Rails.application.routes.default_url_options"
+    assert_includes readme_source, "publishable.publish"
+    assert_includes readme_source, "RecordingStudio.register_gate"
     refute_includes readme_source, "# GemTemplate"
     refute_includes readme_source, "recording_studio_publishable("
     refute_includes readme_source, "ParentRecordable"

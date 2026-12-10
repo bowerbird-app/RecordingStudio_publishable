@@ -154,6 +154,7 @@ fr:
         saved: Enregistré.
         update_failed: Impossible de mettre à jour cette page.
         publish_failed: Impossible de publier. Réessayez.
+        publish_denied: Ceci ne peut pas encore être mis en ligne.
         not_found: Page introuvable
         status_updated: État de publication mis à jour
         published_just_now: Publié à l’instant

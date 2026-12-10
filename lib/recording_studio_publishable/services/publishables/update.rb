@@ -15,6 +15,9 @@ module RecordingStudioPublishable
         attr_reader :parent_recording, :attributes, :actor
 
         def perform
+          denial = publish_denial
+          return denial if denial
+
           previous = LifecycleNotifications.snapshot_for(parent_recording)
           ensure_result = EnsureChild.call(parent_recording: parent_recording, actor: actor)
           return ensure_result if ensure_result.failure?
@@ -200,6 +203,85 @@ module RecordingStudioPublishable
           return "published" if %w[published scheduled].include?(raw)
 
           nil
+        end
+
+        def publish_denial
+          change = publish_change
+          return if change.nil?
+
+          decision = PublishGate.denial(
+            parent_recording: parent_recording,
+            actor: actor,
+            status: change.fetch(:status),
+            publish_at: change.fetch(:publish_at)
+          )
+          return if decision.nil?
+
+          failure(PublishGate.message(decision), value: decision)
+        end
+
+        def publish_change
+          return if drafting?
+
+          status = intended_status
+          publish_at = intended_publish_at(status)
+          return if publish_at == :invalid
+          return unless gates_publish?(status, publish_at)
+
+          { status: status, publish_at: publish_at }
+        end
+
+        def drafting?
+          attributes[:status].to_s.strip.downcase == "draft"
+        end
+
+        def intended_status
+          raw = attributes[:status].to_s.strip.downcase
+          return "draft" if raw == "draft"
+          return "published" if %w[published scheduled].include?(raw)
+
+          current_publishable&.status.to_s.presence || "draft"
+        end
+
+        def intended_publish_at(status)
+          if schedule_time_submitted?
+            parsed = parsed_time(attributes[:publish_at], attributes[:time_zone])
+            return parsed if parsed == :invalid
+            return Time.current if status == "published" && attributes[:publish_at].to_s.strip.empty?
+
+            return parsed
+          end
+
+          kept = current_publishable&.publish_at
+          return kept if kept.present? && status == "published"
+          return Time.current if status == "published"
+
+          kept
+        end
+
+        def gates_publish?(status, publish_at)
+          becoming_published = status == "published" && !current_publishable&.published_state?
+          time_changed = !same_instant?(current_publishable&.publish_at, publish_at)
+          time_changed &&= status == "published" || schedule_time_submitted?
+
+          becoming_published || time_changed
+        end
+
+        def schedule_time_submitted?
+          schedule_enabled_for_recordable? && attributes.key?(:publish_at)
+        end
+
+        def same_instant?(left, right)
+          return true if left.blank? && right.blank?
+          return false if left.blank? || right.blank?
+
+          left.to_time.utc.to_i == right.to_time.utc.to_i
+        end
+
+        def current_publishable
+          return @current_publishable if defined?(@current_publishable)
+
+          @current_publishable = parent_recording.current_publishable
         end
 
         def persist_publishable_attributes!(publishable, validated_attributes)

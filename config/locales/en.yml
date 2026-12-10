@@ -114,6 +114,7 @@ en:
         saved: Saved.
         update_failed: Could not update this page.
         publish_failed: Couldn't publish. Please try again.
+        publish_denied: This can't go live yet.
         not_found: Publishable not found
         status_updated: Publishable status updated
         published_just_now: Published just now

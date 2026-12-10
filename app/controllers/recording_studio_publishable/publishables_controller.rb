@@ -10,7 +10,7 @@ module RecordingStudioPublishable
     skip_before_action :authenticate_user!, only: :preview, raise: false
     before_action :load_parent_recording
     before_action -> { authorize_publishable_management!(@parent_recording) }, except: :preview
-    before_action :ensure_publishable_child, except: :preview
+    before_action :ensure_publishable_child, except: %i[preview update transition]
 
     def edit
       assign_publishable_hub_state
@@ -70,6 +70,9 @@ module RecordingStudioPublishable
         return redirect_to_job(job, notice: job.notice)
       end
 
+      render_publish_denial(result, job: job)
+      return if performed?
+
       return render json: { error: result.error }, status: :unprocessable_entity if request.format.json?
       return render_modal_failure(job, result) if modal_save?(job)
 
@@ -84,6 +87,8 @@ module RecordingStudioPublishable
         transition: params[:transition],
         actor: current_publishable_actor
       )
+      render_publish_denial(result)
+      return if performed?
 
       if request.format.json?
         return render json: { error: result.error }, status: :unprocessable_entity if result.failure?
@@ -187,7 +192,7 @@ module RecordingStudioPublishable
     def assign_publishable_form_state
       @job = RecordingStudioPublishable::PublishJobs.fetch(action_name)
       @publishable_recording = @parent_recording.publishable_child_recording
-      @publishable = @publishable_recording.recordable
+      @publishable = @publishable_recording&.recordable || RecordingStudioPublishable::Publishable.new(status: :draft)
       @management_close_url = management_close_url
       @schedule_enabled = schedule_enabled_for_recordable?
       @seo_enabled = seo_enabled_for_recordable?
@@ -195,7 +200,7 @@ module RecordingStudioPublishable
       @time_zone_options = ActiveSupport::TimeZone.all.map do |zone|
         ["(UTC#{zone.formatted_offset}) #{zone.name}", zone.name]
       end
-      @social_image_attachments = direct_image_attachments_for(@publishable_recording)
+      @social_image_attachments = @publishable_recording ? direct_image_attachments_for(@publishable_recording) : []
     end
 
     def assign_publishable_success_state
@@ -357,6 +362,8 @@ module RecordingStudioPublishable
         actor: current_publishable_actor
       )
 
+      render_publish_denial(result)
+      return if performed?
       return render json: { error: result.error }, status: :unprocessable_entity if result.failure?
 
       render_json_update
@@ -416,8 +423,8 @@ module RecordingStudioPublishable
     end
 
     def publish_success_transition?(previous_publishable, current_publishable)
-      return false if previous_publishable.blank? || current_publishable.blank?
-      return false if previous_publishable.published_state?
+      return false if current_publishable.blank?
+      return false if previous_publishable&.published_state?
       return false unless current_publishable.published_state?
       return false if current_publishable.scheduled_for_future?
 
@@ -452,6 +459,50 @@ module RecordingStudioPublishable
       @transition_alert = nil
       @quick_actions_presenter = quick_actions_presenter_for({})
       render :modal_save, formats: [:turbo_stream]
+    end
+
+    def render_publish_denial(result, job: nil)
+      decision = denied_gate_decision(result)
+      return unless decision
+
+      message = RecordingStudioPublishable::PublishGate.message(decision)
+      if request.format.json?
+        render json: { error: { code: denial_code(decision), reason: message } }, status: :forbidden
+      elsif job && modal_save?(job)
+        render_modal_failure(job, result)
+      elsif decision.redirect_to.present?
+        redirect_to decision.redirect_to, allow_other_host: true, status: :see_other
+      elsif action_name == "transition" && inline_transition?
+        render_inline_transition(alert: message, status: :unprocessable_entity)
+      else
+        render_denied_form(job, message)
+      end
+    end
+
+    def denied_gate_decision(result)
+      decision = result.failure? ? result.value : nil
+      return unless decision.is_a?(RecordingStudio::GateDecision) && decision.denied?
+
+      decision
+    end
+
+    def denial_code(decision)
+      code = decision.code
+      return "forbidden" if code.blank?
+
+      code.to_s
+    end
+
+    def render_denied_form(job, message)
+      flash.now[:alert] = message
+      if job && @parent_recording.publishable_child_recording.present?
+        assign_publishable_form_state
+        @job = job
+        render job.key.to_s, status: :unprocessable_entity
+      else
+        assign_publishable_hub_state
+        render :edit, status: :unprocessable_entity
+      end
     end
 
     def render_modal_failure(job, result)
