@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-19
+
+### Added
+- `Publishable.to` accepts `defaults:` with `title`, `description`, `image`, and `site_name`. Each value is a string or a callable that receives the parent recording. On a live page, blank SEO and social fields use those values.
+- `config.site_name` and `config.default_social_image` are global fallbacks. A per-type value wins. The image is a URL or a callable. Both default to nil.
+
+### Fixed
+- `og:title` and `twitter:title` use `seo_title` when `social_title` is blank.
+
+### Upgrade notes
+- Bump to `1.11.0`. No migration. Leave `defaults` unset and pages stay as they were in 1.10.0, except `og:title` now uses `seo_title` when the social title is blank. Default callables run only while the recording is live. See UPGRADING.
+- Compare [v1.10.0...v1.11.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.10.0...v1.11.0).
+
 ## [1.10.0] - 2026-12-10
 
 ### Added

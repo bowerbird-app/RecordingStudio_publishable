@@ -8,8 +8,19 @@ class Article < ApplicationRecord
     schedule: true,
     seo: true,
     toast: true,
-    modal: ->(recording) { "/live/#{recording.id}" }
+    modal: ->(recording) { "/live/#{recording.id}" },
+    defaults: {
+      title: ->(recording) { Article.default_public_title(recording) },
+      description: ->(recording) { recording.recordable&.excerpt },
+      image: "/icon.png",
+      site_name: "Notes"
+    }
   )
+
+  def self.default_public_title(recording)
+    name = recording.recordable&.title.to_s.strip
+    "#{name} | Notes" if name.present?
+  end
 
   def publishable_description
     excerpt

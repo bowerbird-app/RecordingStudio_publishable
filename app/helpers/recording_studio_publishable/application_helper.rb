@@ -30,27 +30,23 @@ module RecordingStudioPublishable
         parent_recordable_type: publishable_recording.parent_recording&.recordable_type
       )
 
+      metadata = head_metadata(publishable_recording, publishable, parent_recordable)
       seo_enabled = seo_enabled_for_publishable?(publishable_recording: publishable_recording)
       robots = robots_content_for(publishable)
-      descriptions = RecordingStudioPublishable::Description.for(
+      description = metadata.meta_description(explicit: description) if seo_enabled
+      if seo_enabled && canonical_url.blank?
+        canonical_url = canonical_url_for(publishable: publishable, public_url: public_url)
+      end
+      social_title = metadata.social_title(explicit: social_title)
+      social_description = metadata.social_description(explicit: social_description)
+      image_url, image_width, image_height = head_image(
+        metadata,
+        explicit: social_image_url,
         publishable: publishable,
-        recordable: parent_recordable
+        width: social_image_width,
+        height: social_image_height
       )
-
-      if seo_enabled
-        description = descriptions.meta(explicit: description)
-        canonical_url ||= canonical_url_for(publishable: publishable, public_url: public_url)
-      end
-
-      social_title ||= publishable.social_title.presence || parent_recordable&.try(:title).presence ||
-                       Copy.t("fallbacks.published_page")
-      social_description = descriptions.social(explicit: social_description)
-      social_image_url ||= resolved_social_image_url(publishable: publishable)
-
-      if social_image_url.present?
-        social_image_width ||= DEFAULT_SOCIAL_IMAGE_WIDTH
-        social_image_height ||= DEFAULT_SOCIAL_IMAGE_HEIGHT
-      end
+      site_name = metadata.site_name
 
       tag_rows = []
       if seo_enabled
@@ -59,16 +55,17 @@ module RecordingStudioPublishable
       end
       tag_rows << tag.meta(name: "robots", content: robots) if robots.present?
       tag_rows << tag.meta(property: "og:type", content: "article")
+      tag_rows << tag.meta(property: "og:site_name", content: site_name) if site_name.present?
       tag_rows << tag.meta(property: "og:title", content: social_title)
       tag_rows << tag.meta(property: "og:description", content: social_description) if social_description.present?
       tag_rows << tag.meta(property: "og:url", content: public_url) if public_url.present?
-      tag_rows << tag.meta(property: "og:image", content: social_image_url) if social_image_url.present?
-      tag_rows << tag.meta(property: "og:image:width", content: social_image_width) if social_image_width.present?
-      tag_rows << tag.meta(property: "og:image:height", content: social_image_height) if social_image_height.present?
-      tag_rows << tag.meta(name: "twitter:card", content: social_image_url.present? ? "summary_large_image" : "summary")
+      tag_rows << tag.meta(property: "og:image", content: image_url) if image_url.present?
+      tag_rows << tag.meta(property: "og:image:width", content: image_width) if image_width.present?
+      tag_rows << tag.meta(property: "og:image:height", content: image_height) if image_height.present?
+      tag_rows << tag.meta(name: "twitter:card", content: image_url.present? ? "summary_large_image" : "summary")
       tag_rows << tag.meta(name: "twitter:title", content: social_title)
       tag_rows << tag.meta(name: "twitter:description", content: social_description) if social_description.present?
-      tag_rows << tag.meta(name: "twitter:image", content: social_image_url) if social_image_url.present?
+      tag_rows << tag.meta(name: "twitter:image", content: image_url) if image_url.present?
 
       safe_join(tag_rows, "\n")
     end
@@ -81,8 +78,9 @@ module RecordingStudioPublishable
 
       return if publishable.blank? || publishable_recording.blank?
       return unless publishable.currently_published? || publishable_preview?
+      return title.presence if title.present?
 
-      title.presence || document_title_for(publishable: publishable, parent_recordable: parent_recordable)
+      head_metadata(publishable_recording, publishable, parent_recordable).document_title
     end
 
     def render_publishable_status_badge(publishable)
@@ -103,6 +101,16 @@ module RecordingStudioPublishable
 
     def render_publishable_quick_actions_list(recording, **)
       render publishable_quick_actions_list_for(recording, **)
+    end
+
+    def publishable_open_graph?
+      return false if publishable_preview?
+
+      publishable = assigned_publishable(:@publishable)
+      recording = assigned_publishable(:@publishable_recording)
+      return false if publishable.blank? || recording.blank?
+
+      RecordingStudioPublishable::Metadata.live?(publishable)
     end
 
     def publishable_preview?
@@ -201,9 +209,38 @@ module RecordingStudioPublishable
       true
     end
 
-    def document_title_for(publishable:, parent_recordable:)
-      publishable.try(:seo_title).presence || parent_recordable&.try(:title).presence ||
-        publishable.try(:social_title).presence || Copy.t("fallbacks.published_page")
+    def head_metadata(publishable_recording, publishable, parent_recordable)
+      parent = publishable_recording.respond_to?(:parent_recording) ? publishable_recording.parent_recording : nil
+      RecordingStudioPublishable::Metadata.for(
+        recording: parent,
+        publishable: publishable,
+        recordable: parent_recordable
+      )
+    end
+
+    def head_image(metadata, explicit:, publishable:, width:, height:)
+      attached = explicit.blank? && social_image_attached?(publishable)
+      attachment_url = attached ? resolved_social_image_url(publishable: publishable) : nil
+      url = absolute_url_for(metadata.image_url(explicit: explicit, attachment_url: attachment_url, attached: attached))
+      return [url, nil, nil] if url.blank? || default_image?(explicit, attached, attachment_url)
+
+      [url, width.presence || DEFAULT_SOCIAL_IMAGE_WIDTH, height.presence || DEFAULT_SOCIAL_IMAGE_HEIGHT]
+    end
+
+    def default_image?(explicit, attached, attachment_url)
+      explicit.blank? && !attached && attachment_url.blank?
+    end
+
+    def social_image_attached?(publishable)
+      publishable.respond_to?(:social_image_attached?) && publishable.social_image_attached?
+    rescue StandardError
+      false
+    end
+
+    def assigned_publishable(name)
+      return unless instance_variable_defined?(name)
+
+      instance_variable_get(name)
     end
 
     def canonical_url_for(publishable:, public_url:)

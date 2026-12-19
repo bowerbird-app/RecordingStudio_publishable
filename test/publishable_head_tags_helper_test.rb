@@ -6,6 +6,24 @@ require "cgi"
 require_relative "../app/helpers/recording_studio_publishable/application_helper"
 
 class PublishableHeadTagsHelperTest < Minitest::Test
+  def setup
+    config = RecordingStudioPublishable.configuration
+    @previous_site_name = config.site_name
+    @previous_social_image = config.default_social_image
+    config.site_name = nil
+    config.default_social_image = nil
+    @capabilities = (RecordingStudio.configuration.instance_variable_get(:@capabilities) || {}).transform_values(&:dup)
+    @capability_options = (RecordingStudio.configuration.instance_variable_get(:@capability_options) || {}).dup
+  end
+
+  def teardown
+    config = RecordingStudioPublishable.configuration
+    config.site_name = @previous_site_name
+    config.default_social_image = @previous_social_image
+    RecordingStudio.configuration.instance_variable_set(:@capabilities, @capabilities)
+    RecordingStudio.configuration.instance_variable_set(:@capability_options, @capability_options)
+  end
+
   ViewContext = Struct.new(:request) do
     include ActionView::Helpers::TagHelper
     include ActionView::Helpers::OutputSafetyHelper
@@ -486,15 +504,367 @@ class PublishableHeadTagsHelperTest < Minitest::Test
     refute_includes html, 'name="description"'
     refute_includes html, "og:description"
     refute_includes html, "twitter:description"
-    assert_includes html, '<meta property="og:title" content="Launch Checklist">'
+    assert_includes html, '<meta property="og:title" content="SEO headline">'
+    assert_includes html, '<meta name="twitter:title" content="SEO headline">'
+    assert_equal "SEO headline", RecordingStudioPublishable::SharePreview.for(recording).title
     assert_equal "", RecordingStudioPublishable::SharePreview.for(recording).description
+  end
+
+  def test_open_graph_title_uses_the_recordable_title_when_saved_titles_are_blank
+    recordable = Struct.new(:title).new("Launch Checklist")
+    publishable = live_publishable(seo_title: nil, seo_description: nil, social_description: nil, social_title: nil)
+
+    html, recording = render_head(publishable: publishable, recordable: recordable)
+
+    assert_includes html, '<meta property="og:title" content="Launch Checklist">'
+    assert_includes html, '<meta name="twitter:title" content="Launch Checklist">'
+    assert_equal "Launch Checklist", document_title(publishable, recordable)
+    assert_equal "Launch Checklist", RecordingStudioPublishable::SharePreview.for(recording).title
+  end
+
+  def test_static_defaults_fill_blank_fields_on_a_live_page
+    install_defaults("SeoDefaultStatic", {
+                       title: "Default title",
+                       description: "<p>Default <strong>description</strong></p><script>secret</script>",
+                       image: "https://cdn.example/card.png",
+                       site_name: "Notes"
+                     })
+    recordable, calls = recordable_describing("From the article")
+    publishable = blank_publishable
+
+    html, recording = render_head(publishable: publishable, recordable: recordable, recordable_type: "SeoDefaultStatic")
+    preview = RecordingStudioPublishable::SharePreview.for(recording)
+
+    assert_equal "Default title", document_title(publishable, recordable, "SeoDefaultStatic")
+    assert_equal "Default description", tag_content(html, "description")
+    refute_includes tag_content(html, "description"), "secret"
+    assert_social_description html, recording, "Default description"
+    assert_equal "Default title", property_content(html, "og:title")
+    assert_equal "Default title", tag_content(html, "twitter:title")
+    assert_equal "Notes", property_content(html, "og:site_name")
+    assert_equal "https://cdn.example/card.png", property_content(html, "og:image")
+    assert_equal "https://cdn.example/card.png", tag_content(html, "twitter:image")
+    assert_equal "summary_large_image", tag_content(html, "twitter:card")
+    refute_includes html, "og:image:width"
+    refute_includes html, "og:image:height"
+    assert_equal "Default title", preview.title
+    assert_equal "Default description", preview.description
+    assert_equal "https://cdn.example/card.png", preview.image
+    assert_equal 0, calls.call
+  end
+
+  def test_callable_defaults_receive_the_parent_recording
+    seen = nil
+    calls = 0
+    title = lambda do |recording|
+      calls += 1
+      seen = recording
+      "Callable title"
+    end
+    install_defaults("SeoDefaultCallable", {
+                       title: title,
+                       description: ->(recording) { "About #{recording.recordable_type}" },
+                       image: ->(recording:) { "https://cdn.example/#{recording.recordable_type}.png" },
+                       site_name: -> { "Callable site" }
+                     })
+    recordable = Struct.new(:title).new("Launch Checklist")
+    publishable = blank_publishable
+
+    html, = render_head(publishable: publishable, recordable: recordable, recordable_type: "SeoDefaultCallable")
+
+    assert_operator calls, :>=, 1
+    assert_equal "SeoDefaultCallable", seen.recordable_type
+    assert_equal "Callable title", property_content(html, "og:title")
+    assert_equal "About SeoDefaultCallable", tag_content(html, "description")
+    assert_equal "https://cdn.example/SeoDefaultCallable.png", property_content(html, "og:image")
+    assert_equal "Callable site", property_content(html, "og:site_name")
+  end
+
+  def test_saved_fields_and_an_attached_image_override_defaults
+    calls = 0
+    secret = lambda do |*|
+      calls += 1
+      "SECRET DEFAULT"
+    end
+    install_defaults("SeoDefaultOverride", {
+                       title: secret, description: secret, image: secret, site_name: "Notes"
+                     })
+    recordable = Struct.new(:title).new("Launch Checklist")
+    attachment = Struct.new(:id).new("attachment-123")
+    publishable = SocialPublishable.new(
+      "Saved title", "Saved search line", nil, "Saved social", "Saved card line", "launch-checklist", attachment
+    )
+    publishable_recording = PublishableRecording.new("123", publishable, ParentRecording.new("SeoDefaultOverride", recordable))
+    view = ViewContext.new(Struct.new(:base_url).new("https://example.test"))
+    routes = Object.new
+    routes.define_singleton_method(:attachment_preview_file_path) { |_recording, variant_name:| "/attachments/#{variant_name}.jpg" }
+    view.define_singleton_method(:recording_studio_attachable) { routes }
+
+    html = view.publishable_head_tags(
+      publishable_recording: publishable_recording,
+      publishable: publishable,
+      parent_recordable: recordable
+    )
+
+    assert_equal 0, calls
+    assert_equal "Saved title", document_title(publishable, recordable, "SeoDefaultOverride")
+    assert_equal "Saved social", property_content(html, "og:title")
+    assert_equal "Saved search line", tag_content(html, "description")
+    assert_equal "Saved card line", property_content(html, "og:description")
+    assert_includes html, "og:image:width"
+    assert_includes html, "/attachments/social_share.jpg"
+    refute_includes html, "SECRET DEFAULT"
+  end
+
+  def test_clearing_saved_fields_falls_back_to_defaults
+    install_defaults("SeoDefaultCleared", {
+                       title: "Default title",
+                       description: "Default description",
+                       image: "https://cdn.example/card.png",
+                       site_name: "Notes"
+                     })
+    recordable = Struct.new(:title).new("Launch Checklist")
+    publishable = live_publishable(
+      seo_title: "  ",
+      seo_description: "",
+      social_title: "",
+      social_description: "   "
+    )
+
+    html, recording = render_head(publishable: publishable, recordable: recordable, recordable_type: "SeoDefaultCleared")
+
+    assert_equal "Default title", document_title(publishable, recordable, "SeoDefaultCleared")
+    assert_equal "Default title", property_content(html, "og:title")
+    assert_equal "Default description", tag_content(html, "description")
+    assert_equal "Default description", RecordingStudioPublishable::SharePreview.for(recording).description
+    assert_equal "https://cdn.example/card.png", property_content(html, "og:image")
+  end
+
+  def test_keyword_arguments_override_saved_fields_and_defaults
+    calls = 0
+    install_defaults("SeoDefaultKeywords", {
+                       title: lambda { |*|
+                         calls += 1
+                         "Default title"
+                       },
+                       description: lambda { |*|
+                         calls += 1
+                         "Default description"
+                       },
+                       image: lambda { |*|
+                         calls += 1
+                         "https://cdn.example/default.png"
+                       }
+                     })
+    recordable = Struct.new(:title).new("Launch Checklist")
+    publishable = blank_publishable
+
+    html, = render_head(
+      publishable: publishable,
+      recordable: recordable,
+      recordable_type: "SeoDefaultKeywords",
+      description: "Argument line",
+      social_title: "Argument social",
+      social_description: "Argument card",
+      social_image_url: "https://cdn.example/argument.png",
+      social_image_width: 800,
+      social_image_height: 418
+    )
+
+    assert_equal 0, calls
+    assert_equal "Argument line", tag_content(html, "description")
+    assert_equal "Argument social", property_content(html, "og:title")
+    assert_equal "Argument card", property_content(html, "og:description")
+    assert_equal "https://cdn.example/argument.png", property_content(html, "og:image")
+    assert_equal "800", property_content(html, "og:image:width")
+    assert_equal "418", property_content(html, "og:image:height")
+  end
+
+  def test_global_site_name_and_image_fill_a_type_without_defaults
+    RecordingStudioPublishable.configuration.site_name = "Studio"
+    RecordingStudioPublishable.configuration.default_social_image = "https://example.test/studio-card.png"
+    recordable = Struct.new(:title).new("Launch Checklist")
+    publishable = blank_publishable
+
+    html, recording = render_head(publishable: publishable, recordable: recordable)
+
+    assert_equal "Studio", property_content(html, "og:site_name")
+    assert_equal "https://example.test/studio-card.png", property_content(html, "og:image")
+    assert_equal "summary_large_image", tag_content(html, "twitter:card")
+    refute_includes html, "og:image:width"
+    assert_equal "https://example.test/studio-card.png", RecordingStudioPublishable::SharePreview.for(recording).image
+  end
+
+  def test_per_type_defaults_override_global_fallbacks
+    calls = 0
+    RecordingStudioPublishable.configuration.site_name = "Studio"
+    RecordingStudioPublishable.configuration.default_social_image = lambda do |*|
+      calls += 1
+      "https://example.test/studio-card.png"
+    end
+    install_defaults("SeoDefaultBeatsGlobal", {
+                       image: "https://cdn.example/typed.png",
+                       site_name: "Notes"
+                     })
+    recordable = Struct.new(:title).new("Launch Checklist")
+    publishable = blank_publishable
+
+    html, = render_head(publishable: publishable, recordable: recordable, recordable_type: "SeoDefaultBeatsGlobal")
+
+    assert_equal 0, calls
+    assert_equal "Notes", property_content(html, "og:site_name")
+    assert_equal "https://cdn.example/typed.png", property_content(html, "og:image")
+  end
+
+  def test_a_blank_per_type_image_uses_the_global_image
+    RecordingStudioPublishable.configuration.site_name = "Studio"
+    RecordingStudioPublishable.configuration.default_social_image = "https://example.test/studio-card.png"
+    install_defaults("SeoDefaultBlankImage", { image: ->(*) { "" }, site_name: nil })
+    recordable = Struct.new(:title).new("Launch Checklist")
+    publishable = blank_publishable
+
+    html, = render_head(publishable: publishable, recordable: recordable, recordable_type: "SeoDefaultBlankImage")
+
+    assert_equal "Studio", property_content(html, "og:site_name")
+    assert_equal "https://example.test/studio-card.png", property_content(html, "og:image")
+  end
+
+  def test_social_description_truncates_default_text_at_200_and_meta_at_160
+    install_defaults("SeoDefaultLength", { description: "b" * 250 })
+    recordable = Struct.new(:title).new("Launch Checklist")
+    publishable = blank_publishable
+
+    html, recording = render_head(publishable: publishable, recordable: recordable, recordable_type: "SeoDefaultLength")
+
+    assert_equal "b" * 160, tag_content(html, "description")
+    assert_equal "b" * 200, property_content(html, "og:description")
+    assert_equal "b" * 200, RecordingStudioPublishable::SharePreview.for(recording).description
+  end
+
+  def test_seo_disabled_skips_the_meta_description_and_keeps_the_social_default
+    install_defaults("SeoDefaultSocialOnly", { description: "From the type", title: "Default title" })
+    recordable, = recordable_describing("From the article")
+    publishable = blank_publishable
+    disabled = Object.new
+    disabled.define_singleton_method(:seo_enabled_for) { |_recordable_type| false }
+
+    html, recording = RecordingStudioPublishable.stub(:configuration, disabled) do
+      render_head(publishable: publishable, recordable: recordable, recordable_type: "SeoDefaultSocialOnly")
+    end
+
+    refute_includes html, 'name="description"'
+    refute_includes html, "From the article"
+    assert_social_description html, recording, "From the type"
+    assert_equal "Default title", property_content(html, "og:title")
+  end
+
+  def test_unpublished_recordings_do_not_invoke_or_emit_defaults
+    calls = 0
+    secret = lambda do |*|
+      calls += 1
+      "SECRET DEFAULT"
+    end
+    install_defaults("SeoDefaultHidden", {
+                       title: secret,
+                       description: secret,
+                       image: "https://secret.example/card.png",
+                       site_name: "Secret site"
+                     })
+    recordable, = recordable_describing("From the article")
+
+    %w[draft scheduled unpublished].each do |status|
+      calls = 0
+      publishable = blank_publishable
+      publishable.define_singleton_method(:currently_published?) { false }
+      publishable.define_singleton_method(:status) { status }
+
+      html, recording = render_head(
+        publishable: publishable, recordable: recordable, recordable_type: "SeoDefaultHidden"
+      )
+      preview = RecordingStudioPublishable::SharePreview.for(recording)
+
+      assert_equal "", html.to_s, status
+      assert_equal 0, calls, status
+      refute_includes preview.title, "SECRET", status
+      refute_includes preview.description, "SECRET", status
+      refute_includes preview.image, "secret", status
+      assert_equal "Launch Checklist", preview.title, status
+    end
+  end
+
+  def test_a_future_schedule_does_not_invoke_default_callables
+    calls = 0
+    install_defaults("SeoDefaultScheduled", {
+                       title: lambda { |*|
+                         calls += 1
+                         "SECRET DEFAULT"
+                       },
+                       description: lambda { |*|
+                         calls += 1
+                         "SECRET DEFAULT"
+                       },
+                       image: lambda { |*|
+                         calls += 1
+                         "https://secret.example/card.png"
+                       },
+                       site_name: lambda { |*|
+                         calls += 1
+                         "Secret site"
+                       }
+                     })
+    recordable, = recordable_describing("From the article")
+    publishable = blank_publishable
+    publishable.define_singleton_method(:scheduled_for_future?) { true }
+
+    html, recording = render_head(
+      publishable: publishable, recordable: recordable, recordable_type: "SeoDefaultScheduled"
+    )
+    preview = RecordingStudioPublishable::SharePreview.for(recording)
+
+    assert_equal 0, calls
+    refute_includes html, "SECRET"
+    refute_includes html, "secret.example"
+    refute_includes preview.title, "SECRET"
+    refute_includes preview.image, "secret"
+    assert_equal "Launch Checklist", property_content(html, "og:title")
+    assert_equal "From the article", property_content(html, "og:description")
+  end
+
+  def test_preview_does_not_invoke_default_callables
+    calls = 0
+    install_defaults("SeoDefaultPreview", {
+                       title: lambda { |*|
+                         calls += 1
+                         "SECRET DEFAULT"
+                       },
+                       description: lambda { |*|
+                         calls += 1
+                         "SECRET DEFAULT"
+                       },
+                       image: lambda { |*|
+                         calls += 1
+                         "https://secret.example/card.png"
+                       }
+                     })
+    recordable = Struct.new(:title).new("Launch Checklist")
+    publishable = blank_publishable
+    publishable.define_singleton_method(:currently_published?) { false }
+
+    html, = render_head(
+      publishable: publishable, recordable: recordable, recordable_type: "SeoDefaultPreview", preview: true
+    )
+
+    assert_equal '<meta name="robots" content="noindex,nofollow">', html
+    assert_equal 0, calls
+    assert_equal "Launch Checklist", document_title(publishable, recordable, "SeoDefaultPreview", preview: true)
   end
 
   private
 
-  def live_publishable(seo_description: nil, social_description: nil, social_title: "Social headline")
+  def live_publishable(seo_description: nil, social_description: nil, social_title: "Social headline",
+                       seo_title: "SEO headline")
     Publishable.new(
-      "SEO headline",
+      seo_title,
       seo_description,
       nil,
       social_title,
@@ -527,8 +897,8 @@ class PublishableHeadTagsHelperTest < Minitest::Test
     end
   end
 
-  def render_head(publishable:, recordable:, preview: false, **)
-    parent_recording = ParentRecording.new("Folder", recordable)
+  def render_head(publishable:, recordable:, preview: false, recordable_type: "Folder", **)
+    parent_recording = ParentRecording.new(recordable_type, recordable)
     publishable_recording = PublishableRecording.new("123", publishable, parent_recording)
     view = ViewContext.new(Struct.new(:base_url).new("https://example.test"))
     view.define_singleton_method(:publishable_preview?) { true } if preview
@@ -538,7 +908,8 @@ class PublishableHeadTagsHelperTest < Minitest::Test
       parent_recordable: recordable,
       **
     )
-    recording = Struct.new(:current_publishable, :recordable).new(publishable, recordable)
+    recording = Struct.new(:current_publishable, :recordable, :recordable_type)
+                      .new(publishable, recordable, recordable_type)
     [html, recording]
   end
 
@@ -548,6 +919,28 @@ class PublishableHeadTagsHelperTest < Minitest::Test
 
   def property_content(html, property)
     CGI.unescapeHTML(html.to_s[/meta property="#{property}" content="([^"]*)"/, 1].to_s)
+  end
+
+  def blank_publishable
+    live_publishable(seo_title: nil, seo_description: nil, social_title: nil, social_description: nil)
+  end
+
+  def install_defaults(name, defaults)
+    klass = Class.new { define_singleton_method(:name) { name } }
+    klass.include(RecordingStudio::Capabilities::Publishable.to(defaults: defaults))
+    klass
+  end
+
+  def document_title(publishable, recordable, recordable_type = "Folder", preview: false)
+    parent_recording = ParentRecording.new(recordable_type, recordable)
+    publishable_recording = PublishableRecording.new("123", publishable, parent_recording)
+    view = ViewContext.new(Struct.new(:base_url).new("https://example.test"))
+    view.define_singleton_method(:publishable_preview?) { true } if preview
+    view.publishable_document_title(
+      publishable_recording: publishable_recording,
+      publishable: publishable,
+      parent_recordable: recordable
+    )
   end
 
   def assert_social_description(html, recording, expected)

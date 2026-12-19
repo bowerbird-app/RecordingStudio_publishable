@@ -23,7 +23,7 @@ module RecordingStudioPublishable
                   :quick_actions_menu_class,
                   :warnings_for
     attr_reader :public_path_configs, :public_renderer_configs, :quick_actions_states, :layout, :share_button,
-                :screens_in_modal
+                :screens_in_modal, :site_name, :default_social_image
 
     def initialize
       @current_actor_resolver = method(:default_current_actor_resolver)
@@ -46,6 +46,20 @@ module RecordingStudioPublishable
       raise ArgumentError, "screens_in_modal must be true or false" unless [true, false].include?(value)
 
       @screens_in_modal = value
+    end
+
+    def site_name=(value)
+      raise ArgumentError, "site_name must be a string or nil" unless value.nil? || value.is_a?(String)
+
+      @site_name = value&.strip.presence
+    end
+
+    def default_social_image=(value)
+      unless value.nil? || value.is_a?(String) || value.respond_to?(:call)
+        raise ArgumentError, "default_social_image must be a string, a callable, or nil"
+      end
+
+      @default_social_image = value.is_a?(String) ? value.strip.presence : value
     end
 
     def screens_in_modal?
@@ -200,6 +214,8 @@ module RecordingStudioPublishable
       assign_quick_actions_defaults
       @share_button = {}.freeze
       @screens_in_modal = false
+      @site_name = nil
+      @default_social_image = nil
     end
 
     def assign_quick_actions_defaults
@@ -213,6 +229,8 @@ module RecordingStudioPublishable
         default_time_zone: default_time_zone,
         layout: layout,
         canonical_redirect_status: canonical_redirect_status,
+        site_name: site_name,
+        default_social_image: default_social_image,
         management_close_url_resolver: management_close_url_resolver.class.name,
         public_path_configs: public_path_configs.dup,
         public_renderer_configs: public_renderer_configs.transform_values(&:to_h)

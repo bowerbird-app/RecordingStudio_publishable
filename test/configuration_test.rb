@@ -126,6 +126,37 @@ class ConfigurationTest < Minitest::Test
     assert_equal "pages/show", RecordingStudioPublishable.configuration.public_template_for("Page")
   end
 
+  def test_site_name_and_default_social_image_default_to_nil
+    assert_nil RecordingStudioPublishable.configuration.site_name
+    assert_nil RecordingStudioPublishable.configuration.default_social_image
+  end
+
+  def test_site_name_stores_a_stripped_string
+    RecordingStudioPublishable.configuration.site_name = " Studio "
+
+    assert_equal "Studio", RecordingStudioPublishable.configuration.site_name
+
+    RecordingStudioPublishable.configuration.site_name = "  "
+    assert_nil RecordingStudioPublishable.configuration.site_name
+    assert_raises(ArgumentError) { RecordingStudioPublishable.configuration.site_name = :studio }
+    assert_nil RecordingStudioPublishable.configuration.site_name
+  end
+
+  def test_default_social_image_stores_a_string_or_callable
+    RecordingStudioPublishable.configuration.default_social_image = " https://cdn.example/a.png "
+
+    assert_equal "https://cdn.example/a.png", RecordingStudioPublishable.configuration.default_social_image
+
+    callable = ->(recording) { recording }
+    RecordingStudioPublishable.configuration.default_social_image = callable
+    assert_equal callable, RecordingStudioPublishable.configuration.default_social_image
+
+    RecordingStudioPublishable.configuration.default_social_image = nil
+    assert_nil RecordingStudioPublishable.configuration.default_social_image
+    assert_raises(ArgumentError) { RecordingStudioPublishable.configuration.default_social_image = 1 }
+    assert_nil RecordingStudioPublishable.configuration.default_social_image
+  end
+
   def test_schedule_and_seo_capabilities_default_to_true
     klass = Class.new do
       def self.name

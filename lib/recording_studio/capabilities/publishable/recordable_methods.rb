@@ -11,6 +11,7 @@ module RecordingStudio
 
         def self.configure!(base, **options)
           RecordingStudioPublishable::AfterPublish.validate!(options)
+          RecordingStudioPublishable::Defaults.validate!(options)
           path = options.fetch(:path, RecordingStudioPublishable::Configuration::DEFAULT_PUBLIC_PATH)
           configured_path = RecordingStudioPublishable.configuration.public_path_for(base.name)
           effective_path = path
