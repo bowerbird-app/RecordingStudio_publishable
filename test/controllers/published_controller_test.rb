@@ -124,6 +124,12 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "title", count: 1
     assert_select "title", text: "Public page"
+    assert_select "meta[property='og:title']", count: 1
+    assert_select "meta[property='og:site_name']", count: 1
+    assert_includes response.body, 'property="og:title" content="Public page"'
+    assert_includes response.body, 'property="og:site_name" content="Studio"'
+    assert_includes response.body, 'property="og:image" content="https://example.test/studio-card.png"'
+    refute_includes response.body, "og:image:width"
     assert_select "h1", text: "Public page"
     refute_includes response.body, "<title>Public page SEO</title>"
     assert_includes response.body, '<meta name="robots"'
@@ -153,6 +159,9 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "title", count: 1, text: "Public page SEO"
     assert_select "h1", count: 1, text: "Public page"
+    assert_select "meta[property='og:title']", count: 1
+    assert_includes response.body, 'property="og:title" content="Public page SEO"'
+    assert_includes response.body, 'property="og:site_name" content="Studio"'
   end
 
   test "published page falls back to the gem template when the conventional template is missing" do
@@ -207,7 +216,14 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "Blog post"
     assert_select "title", count: 1
-    assert_select "title", text: "Blog post"
+    assert_select "title", text: "Blog post | Notes"
+    assert_select "meta[property='og:title']", count: 1
+    assert_select "meta[property='og:site_name']", count: 1
+    assert_includes response.body, 'property="og:title" content="Blog post | Notes"'
+    assert_includes response.body, 'property="og:site_name" content="Notes"'
+    refute_includes response.body, "og:image:width"
+    assert_match %r{property="og:image" content="https?://[^"]+/icon\.png"}, response.body
+    refute_match "studio-card.png", response.body
     assert_includes response.body, '<meta name="robots" content="index,follow">'
     assert_includes response.body, '<link rel="canonical"'
   end
@@ -288,6 +304,7 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
       attributes: {
         slug: "blog-post",
         status: "published",
+        seo_title: "Saved search title",
         seo_description: "Saved search line",
         social_description: "Saved card line"
       }
@@ -296,9 +313,11 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
     get "/blogs/#{publishable_recording.id}/blog-post"
 
     assert_response :success
+    assert_select "title", text: "Saved search title"
     assert_includes response.body, 'name="description" content="Saved search line"'
     assert_includes response.body, 'property="og:description" content="Saved card line"'
     refute_includes response.body, "Excerpt that should wait"
+    refute_includes response.body, "Blog post | Notes"
   end
 
   test "draft scheduled and unpublished articles do not publish the excerpt" do

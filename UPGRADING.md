@@ -1,5 +1,41 @@
 # Upgrading
 
+## 1.11.0 — Default SEO and social tags
+
+Install `recording_studio_publishable` 1.11.0. No migration.
+
+You can fill title, description, image, and site name for a live page when the saved fields are blank. Set them per type on `Publishable.to`, and set a site name or image for every type on the configuration.
+
+```ruby
+include RecordingStudio::Capabilities::Publishable.to(
+  public_controller: "articles",
+  public_action: :show,
+  defaults: {
+    title: ->(recording) { "#{recording.recordable.title} | Notes" },
+    description: ->(recording) { recording.recordable.excerpt },
+    image: "/icon.png",
+    site_name: "Notes"
+  }
+)
+
+RecordingStudioPublishable.configure do |config|
+  config.site_name = "Studio"
+  config.default_social_image = "https://example.test/studio-card.png"
+end
+```
+
+A value is a string or a callable. The callable receives the parent recording, the same argument `modal:` uses. `->(recording) { ... }` and `->(recording:) { ... }` both work. Return a string, or nil when that page has nothing to add.
+
+Saved fields win. `seo_title`, `seo_description`, `social_title`, `social_description`, and an attached social image replace the default. Clear the field and the default is used again. Keyword arguments to `publishable_head_tags` still win over saved fields.
+
+The per-type image wins over `default_social_image`. The per-type site name wins over `site_name`. A type that omits `defaults` keeps the previous fallbacks, and now also uses `seo_title` for `og:title` when `social_title` is blank.
+
+The callable runs only while that recording is live. A draft, a future go-live, and an unpublished recording do not call it and do not emit the default text or image. A preview emits only `noindex,nofollow`.
+
+`og:image` from a default URL does not add width or height. An attached social image stays 1200 by 630. With an image, the Twitter card is `summary_large_image`. With none, it is `summary`.
+
+Compare [v1.10.0...v1.11.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.10.0...v1.11.0).
+
 ## 1.10.0 — After a page goes live
 
 Install `recording_studio_publishable` 1.10.0. No migration.

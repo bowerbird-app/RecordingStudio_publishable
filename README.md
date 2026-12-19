@@ -121,6 +121,7 @@ Optional `.to` keywords:
 - `seo` — whether SEO-only tags are enabled (default `true`)
 - `toast` — after this type goes live, `true` shows "Published." and a string shows that line. Omit it for no line
 - `modal` — `:share` opens the share sheet with the live public URL, or a callable `->(recording) { "/live/#{recording.id}" }` loads that path in a navigable modal. Omit it to open nothing
+- `defaults` — title, description, image, and site name for a live page when the saved fields are blank. Each value is a string or `->(recording) { ... }`. The callable receives the parent recording. Omit it and the previous fallbacks stay
 
 ## Querying published parents
 
@@ -151,11 +152,23 @@ A request that loads several of those recordables, or their parent recordings, s
 
 `publishable_head_tags` emits description, canonical, robots, and social tags for live pages. It does not emit `<title>` and does not take a `title:` argument. Layouts should yield `publishable_document_title` as the single document title. On Preview it emits only `noindex,nofollow`.
 
-A recordable can define `publishable_description`. Return a plain string, or nil when that recordable has nothing to add. Leave the method off and Publishable does not guess which field holds the body. The gem reads it with `try`. It removes `script` and `style` text, strips the remaining HTML tags, squishes whitespace, and truncates the text to 160 characters on a word boundary. A blank result is omitted. A raised error is treated as nil. Preview, draft, scheduled, and unpublished pages return before the gem calls the method.
+`publishable_document_title` uses `seo_title`, then the per-type default title, then the recordable title, then `social_title`, then "Published page".
 
-The meta description is emitted only when SEO is enabled for that type. The order is the `description:` argument, then `seo_description`, then `publishable_description`.
+A recordable can define `publishable_description`. Return a plain string, or nil when that recordable has nothing to add. Leave the method off and Publishable does not guess which field holds the body. The gem reads it with `try`. It removes `script` and `style` text, strips the remaining HTML tags, squishes whitespace, and truncates the text on a word boundary. A blank result is omitted. A raised error is treated as nil. Preview, draft, scheduled, and unpublished pages return before the gem calls the method.
 
-`og:description` and `twitter:description` use the `social_description:` argument, then `social_description`, then `seo_description`, then `publishable_description`. `SharePreview` uses that same order. It has no keyword argument, so it starts at `social_description`.
+The meta description is emitted only when SEO is enabled for that type. The order is the `description:` argument, then `seo_description`, then the per-type default description, then `publishable_description`. Default text and `publishable_description` are sanitized and truncated to 160 characters.
+
+`og:title` and `twitter:title` use the `social_title:` argument, then `social_title`, then `seo_title`, then the per-type default title, then the recordable title, then "Published page".
+
+`og:description` and `twitter:description` use the `social_description:` argument, then `social_description`, then `seo_description`, then the per-type default description, then `publishable_description`. That fallback text is sanitized and truncated to 200 characters. `SharePreview` uses the same social title, description, and image order. It has no keyword argument, so it starts at the saved social fields.
+
+`og:image` and `twitter:image` use the `social_image_url:` argument, then the attached social image, then the per-type default image, then `config.default_social_image`. An attached image is 1200 by 630. A default URL does not add width or height. With an image, the Twitter card is `summary_large_image`. With none, it is `summary`.
+
+`og:site_name` uses the per-type site name, then `config.site_name`. A blank value is omitted.
+
+Default strings and callables are read only while the recording is live. A draft, a scheduled page, and an unpublished page do not call them and do not emit them. A saved field wins. Clearing that field uses the default again. `config.site_name` is a string. `config.default_social_image` is a URL or a callable with the same recording argument. Both default to nil.
+
+The dummy `Article` sets `defaults`. A live article with blank SEO fields uses "Title | Notes", the excerpt, `/icon.png`, and the site name "Notes". Pages with no per-type defaults use `config.site_name` ("Studio") and `config.default_social_image`.
 
 The dummy `Article` returns `excerpt`.
 

@@ -5,6 +5,8 @@ RecordingStudioPublishable.configure do |config|
   # recording_studio/default_layout. Do not hard-code that layout name.
   config.layout = nil
   config.screens_in_modal = true
+  config.site_name = "Studio"
+  config.default_social_image = "https://example.test/studio-card.png"
 
   config.management_authorizer = lambda do |recording:, actor:, **|
     actor.present? &&

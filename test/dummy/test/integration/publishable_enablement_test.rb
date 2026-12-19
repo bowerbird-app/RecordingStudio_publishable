@@ -174,6 +174,8 @@ class PublishableDummyEnablementTest < ActionDispatch::IntegrationTest
     assert_select "body[data-recording-studio-default-layout='true']"
     assert_match "Preview", response.body
     assert_match "noindex,nofollow", response.body
+    refute_match "studio-card.png", response.body
+    refute_match 'property="og:image"', response.body
     refute_match "Sign out", response.body
     assert_flatpack_assets_loaded
   end

@@ -5,7 +5,9 @@ require "loofah"
 
 module RecordingStudioPublishable
   class Description
-    LENGTH = 160
+    META_LENGTH = 160
+    SOCIAL_LENGTH = 200
+    LENGTH = META_LENGTH
 
     def self.for(publishable:, recordable:)
       new(publishable: publishable, recordable: recordable)
@@ -16,12 +18,18 @@ module RecordingStudioPublishable
       @recordable = recordable
     end
 
-    def meta(explicit: nil)
-      first_present(explicit, read(:seo_description)) || recordable_text
+    def meta(explicit: nil, fallback: nil)
+      chosen = first_present(explicit, read(:seo_description))
+      return chosen if chosen
+
+      supplied(fallback, META_LENGTH) || clip(recordable_plain, META_LENGTH)
     end
 
-    def social(explicit: nil)
-      first_present(explicit, read(:social_description), read(:seo_description)) || recordable_text
+    def social(explicit: nil, fallback: nil)
+      chosen = first_present(explicit, read(:social_description), read(:seo_description))
+      return chosen if chosen
+
+      supplied(fallback, SOCIAL_LENGTH) || clip(recordable_plain, SOCIAL_LENGTH)
     end
 
     private
@@ -35,24 +43,33 @@ module RecordingStudioPublishable
         text = value.to_s
         return text if text.present?
       end
-
       nil
     end
 
-    def recordable_text
-      return @recordable_text if defined?(@recordable_text)
-
-      @recordable_text = normalize_recordable
+    def supplied(fallback, length)
+      raw = fallback.respond_to?(:call) ? fallback.call : fallback
+      clip(sanitize(raw), length)
+    rescue StandardError
+      nil
     end
 
-    def normalize_recordable
-      raw = recordable_description_value
+    def recordable_plain
+      return @recordable_plain if defined?(@recordable_plain)
+
+      @recordable_plain = sanitize(recordable_description_value)
+    end
+
+    def clip(text, length)
+      return if text.blank?
+
+      text.truncate(length, separator: /\s/, omission: "")
+    end
+
+    def sanitize(raw)
       return if raw.nil?
 
       text = ActionView::Base.full_sanitizer.sanitize(without_hidden_markup(raw)).squish
-      return if text.blank?
-
-      text.truncate(LENGTH, separator: /\s/, omission: "")
+      text.presence
     end
 
     def without_hidden_markup(raw)

@@ -27,16 +27,18 @@
       <%= render "recording_studio/default_layout_head" %>
     <% end %>
     <%= yield :head %>
-    <% seo_description = content_for(:seo_description) %>
-    <% if seo_description.present? %>
-      <meta name="description" content="<%= seo_description %>">
-      <meta property="og:description" content="<%= seo_description %>">
+    <% unless publishable_open_graph? %>
+      <% seo_description = content_for(:seo_description) %>
+      <% if seo_description.present? %>
+        <meta name="description" content="<%= seo_description %>">
+        <meta property="og:description" content="<%= seo_description %>">
+      <% end %>
+      <meta property="og:title" content="<%= document_title %>">
+      <meta property="og:type" content="website">
+      <meta property="og:url" content="<%= request.original_url %>">
+      <% site_name = rs_config.respond_to?(:app_name) ? rs_config.app_name : nil %>
+      <meta property="og:site_name" content="<%= site_name.presence || document_title %>">
     <% end %>
-    <meta property="og:title" content="<%= document_title %>">
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="<%= request.original_url %>">
-    <% site_name = rs_config.respond_to?(:app_name) ? rs_config.app_name : nil %>
-    <meta property="og:site_name" content="<%= site_name.presence || document_title %>">
     <%= javascript_importmap_tags if respond_to?(:javascript_importmap_tags) %>
   </head>
 
