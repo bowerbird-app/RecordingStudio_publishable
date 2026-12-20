@@ -260,7 +260,7 @@ Register the dropdown from the host layout, before the layout renders page nav. 
 
 `publishable_quick_actions_for` returns the component. `render_publishable_quick_actions` renders it immediately, which is too early for `register_page_nav`.
 
-A host button group with `collapse: :menu` asks the control for `menu_row`. The phone menu gets the collapsed publish line. That line has its own modal ids, and publish still submits from it. The wide row keeps the dropdown.
+A host button group with `collapse: :menu` asks the control for `menu_row`. The phone menu gets the collapsed publish line. Schedule, SEO, and Social on that line open the same modals as the wide dropdown. Publish still submits from the phone line. The wide row keeps the dropdown.
 
 ### Inside a host dropdown
 

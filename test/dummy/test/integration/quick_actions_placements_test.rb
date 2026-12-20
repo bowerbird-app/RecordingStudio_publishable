@@ -59,6 +59,15 @@ class QuickActionsPlacementsTest < ActionDispatch::IntegrationTest
 
     panel = document.at_css("#publishable-collapsed-menu .fp-button-group-menu__panel")
     assert panel.at_css(".fp-menu-collapse")
+    phone_list = panel.at_css(".publishable-quick-actions-phone-list")
+    assert phone_list
+    wrapper = wrapper_id(recording, "collapsed")
+    %w[schedule search social].each do |screen|
+      assert_equal 1, document.css("##{wrapper}-dropdown-#{screen}").length
+      assert_equal 0, document.css("##{wrapper}-list-#{screen}").length
+      trigger = phone_list.css("button").find { |button| button["data-modal-id"] == "#{wrapper}-dropdown-#{screen}" }
+      assert trigger
+    end
     form = panel.css("form").find { |node| node.at_css("button")&.text&.include?("Publish now") }
     assert form
     refute panel.at_css("##{wrapper_id(recording, "collapsed")}")
