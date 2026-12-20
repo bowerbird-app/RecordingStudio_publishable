@@ -16,10 +16,19 @@ module RecordingStudioPublishable
       # Published check above. Resolve the viewer, then the hook, then freshness.
       RecordingStudioPublishable::HttpCache.prepare_viewer!(self)
       return if RecordingStudioPublishable::HttpCache.apply(self, preview: preview) == :not_modified
+      return if serve_saved_public_html
 
       prepare_public_controller_context(public_renderer)
       render_public_template(public_template, public_layout)
+      RecordingStudioPublishable::SavedHtml.store_from(self)
       RecordingStudioPublishable::HttpCache.reapply(self)
+    end
+
+    def serve_saved_public_html
+      return unless RecordingStudioPublishable::SavedHtml.serve(self)
+
+      RecordingStudioPublishable::HttpCache.reapply(self)
+      true
     end
 
     def private_not_found

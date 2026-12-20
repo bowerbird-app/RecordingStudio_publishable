@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-20
+
+### Added
+- A recordable can opt in to a saved copy of its live anonymous HTML with `publishable_saved_html`. The copy is stored through RecordingStudioCache. `expires_in` sets how long it lasts. `nil` keeps it until a rebuild or a delete.
+- `RecordingStudioPublishable.rebuild_saved_html!(recording)` and `recording.rebuild_publishable_saved_html!` delete the saved copy and rebuild it in the background.
+- Publish, unpublish, a live publishable revision, and `WindowTransitionJob` enqueue that same rebuild. An embargo lift does not. The recordable or an integration calls the trigger when the embargo lifts.
+
+### Upgrade notes
+- Bump to `1.12.0`. No migration. Leave `publishable_saved_html` off and public pages stay as they were in 1.11.1. Saved HTML needs RecordingStudioCache on the host. Press Kits need their own follow-up to opt in and call the trigger. See UPGRADING.
+- Compare [v1.11.1...v1.12.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.11.1...v1.12.0).
+
 ## [1.11.1] - 2026-12-20
 
 ### Fixed

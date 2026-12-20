@@ -24,6 +24,12 @@ module RecordingStudioPublishable
       )
     end
 
+    initializer "recording_studio_publishable.saved_html" do
+      config.after_initialize do
+        RecordingStudioPublishable::SavedHtml.subscribe_lifecycle!
+      end
+    end
+
     initializer "recording_studio_publishable.assets" do |app|
       next unless app.config.respond_to?(:assets)
       next unless app.config.assets.respond_to?(:paths)

@@ -61,4 +61,9 @@ RecordingStudioPublishable.configure do |config|
   # The hook can read Current.actor. Use publishable_document_security_tags
   # in the public layout. A public policy strips Set-Cookie. Skip host
   # filters that change the HTML in the host's own setup.
+  #
+  # Saved HTML is a second opt-in on that same recordable:
+  # publishable_saved_html returns SavedHtmlPolicy. expires_in nil keeps
+  # the copy until rebuild_saved_html! or a delete. RecordingStudioCache
+  # must be loaded on the host. See the README.
 end

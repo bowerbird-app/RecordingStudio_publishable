@@ -575,6 +575,60 @@ The public layout must not emit a per-request token on that response. Use `publi
 
 Host filters that set cookies are stripped on a public cached page. Skip those filters in the host's own setup when they also change the HTML. The dummy `Article` opts in. `Page` does not, and its public show stays `private, no-store`.
 
+## Saved HTML
+
+A published show stays private unless the recordable opts in with `publishable_http_cache`, because anonymous HTML can change per request through a session, a CSRF token, a CSP nonce, or a device cookie. Saved HTML is the same opt-in rule, plus `publishable_saved_html`. It is off for every published page until that recordable opts in.
+
+When both hooks are on, Publishable stores the finished anonymous HTML of the live page in RecordingStudioCache. The next anonymous HTML visit can receive that copy without rendering again. That copy stays available when visits are occasional. RecordingStudioCache wraps `Rails.cache`. Do not store this HTML in Recording Studio Artifacts. Artifacts publishes to a separate public URL that would skip Publishable's visibility checks, including embargoed content.
+
+RecordingStudioCache is optional. The Publishable gemspec does not depend on it. If the host has not loaded that gem, `publishable_saved_html` does nothing and the page renders as it does today.
+
+```ruby
+def publishable_http_cache(_request)
+  RecordingStudioPublishable::HttpCachePolicy.new(
+    public: true,
+    max_age: 300,
+    stale_while_revalidate: 60,
+    etag: "#{id}:#{updated_at.to_i}",
+    vary: "Accept-Encoding"
+  )
+end
+
+def publishable_saved_html
+  RecordingStudioPublishable::SavedHtmlPolicy.new
+end
+```
+
+Return `nil`, `false`, or leave `publishable_saved_html` off to skip the saved copy. Return `true` or `SavedHtmlPolicy.new` to keep the copy until a rebuild or a delete. Pass `expires_in:` to expire it after that time:
+
+```ruby
+def publishable_saved_html
+  RecordingStudioPublishable::SavedHtmlPolicy.new(expires_in: 1.hour)
+end
+```
+
+The saved copy is only the anonymous public HTML page. These requests still render their own response:
+
+- owner previews
+- signed-in visitors
+- visitors with grants
+- early access
+- unpublished pages
+- JSON, Turbo Stream, XML, and text (406 when that format has no template)
+
+A signed-in viewer is `Current.actor` or `user_signed_in?`. A host whose public HTML changes for a grant or early-access cookie should return nil from `publishable_http_cache` or `publishable_saved_html` on that request.
+
+When the page is edited, call the trigger. It deletes the saved copy at once and rebuilds the page in the background, so the new copy is ready before anyone visits:
+
+```ruby
+recording.rebuild_publishable_saved_html!
+RecordingStudioPublishable.rebuild_saved_html!(recording)
+```
+
+`published`, `unpublished`, and `revised` already enqueue that rebuild, including when `WindowTransitionJob` makes a scheduled publish or unpublish take effect. Parent content `revise` does not emit `revised`. Call the trigger after that edit. An embargo lift emits `embargo_lifted.recording_studio_embargo`. Publishable does not depend on Embargo. The recordable or an integration calls the same trigger when the embargo lifts.
+
+The dummy `Article` opts in. `Page` does not. Press Kits need their own follow-up to opt in and call the trigger.
+
 ## Share button
 
 `publishable_share_button(recording, **overrides)` renders a Flatpack share control. The copied value, and every link in the share sheet, is the recording's absolute public page URL. The helper is mixed into every view, so a public page and an embed can both call it.
