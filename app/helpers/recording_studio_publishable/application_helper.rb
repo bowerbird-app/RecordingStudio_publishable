@@ -103,6 +103,24 @@ module RecordingStudioPublishable
       render publishable_quick_actions_list_for(recording, **)
     end
 
+    def publishable_after_publish_after_reload(recording)
+      return unless flash[:publishable_just_published].present?
+      return if @publishable_after_publish_after_reload
+
+      @publishable_after_publish_after_reload = true
+      recording.reload if recording.respond_to?(:reload)
+      publishable = recording.respond_to?(:current_publishable) ? recording.current_publishable : nil
+      return unless RecordingStudioPublishable::AfterPublish.live_publishable?(publishable)
+
+      signal = RecordingStudioPublishable::AfterPublish.for(recording.recordable_type).signal_for(
+        recording: recording,
+        base_url: request.base_url
+      )
+      return unless signal.toast? || signal.modal?
+
+      render RecordingStudioPublishable::AfterPublish::Component.new(signal: signal, toast: true)
+    end
+
     def publishable_open_graph?
       return false if publishable_preview?
 

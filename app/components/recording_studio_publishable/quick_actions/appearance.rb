@@ -34,6 +34,9 @@ module RecordingStudioPublishable
         name = Presenter.name_from_param(params[:quick_actions_name])
         options[:name] = name if name.present?
         options[:renderer] = params[:quick_actions_renderer].to_s == "list" ? "list" : "dropdown"
+        options[:reload] = RecordingStudioPublishable::Reload.parse_param(params[:reload]) if params.key?(:reload)
+        options
+      rescue ArgumentError
         options
       end
 

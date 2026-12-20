@@ -1,3 +1,4 @@
+<%= after_publish_after_reload %>
 <div id="<%= presenter.wrapper_id %>" class="publishable-quick-actions w-full">
   <div id="<%= presenter.list_body_id %>" class="<%= list_classes %>" aria-live="polite">
     <%= render RecordingStudioPublishable::QuickActions::ListBodyComponent.new(presenter: presenter) %>

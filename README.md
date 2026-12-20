@@ -122,6 +122,7 @@ Optional `.to` keywords:
 - `toast` — after this type goes live, `true` shows "Published." and a string shows that line. Omit it for no line
 - `modal` — `:share` opens the share sheet with the live public URL, or a callable `->(recording) { "/live/#{recording.id}" }` loads that path in a navigable modal. Omit it to open nothing
 - `defaults` — title, description, image, and site name for a live page when the saved fields are blank. Each value is a string or `->(recording) { ... }`. The callable receives the parent recording. Omit it and the previous fallbacks stay
+- `reload` — `true` reloads the host page after a successful inline publish, unpublish, or modal save. Omit it or pass `false` to keep the Turbo Stream update of the publish control
 
 ## Querying published parents
 
@@ -245,6 +246,12 @@ The closed button names Draft, the scheduled date (for example `Jan 22`), or Pub
 Publish and unpublish submit a real form (`button_to`, PATCH). Schedule, Preview, View, SEO, and Social are links. A surrounding menu that closes on `a[href]` stays open for the form, and the request is a PATCH rather than a link with `data-turbo-method`.
 
 The outer wrapper stays in the document. Turbo updates the label and the rows in every quick-actions control for that recording, whatever its name or placement. On the list, that update redraws the collapsed line, so the header shows the new state. A failed publish or unpublish appends a Flatpack toast with the error. A warning after a save that worked uses the same toast region. Pass `name:` when one page shows the control more than once. The name is a short slug (`standalone`, `menu`) and becomes part of the wrapper id.
+
+Pass `reload: true` when the rest of the host page must catch up after publish, unpublish, or a schedule modal save. That control then reloads the page instead of only redrawing the button. `reload: false` keeps the Turbo Stream update even when the type set `reload: true`. A denial still toasts and does not reload. After a reload that made the page live, the after-publish toast or modal still runs.
+
+```erb
+<%= render RecordingStudioPublishable::QuickActions::Component.new(recording: page_recording, reload: true) %>
+```
 
 ```erb
 <%= render RecordingStudioPublishable::QuickActions::Component.new(recording: page_recording, name: "standalone") %>

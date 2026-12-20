@@ -370,6 +370,37 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
     assert_includes menu, marker
   end
 
+  test "reload on the control is posted with publish and the schedule screen" do
+    recording = draft_recording("Reload control page", "reload-control")
+    html = render_quick_actions(recording, reload: true)
+    form = Nokogiri::HTML(html).css("form").find { |node| node.at_css("button")&.text&.include?("Publish now") }
+
+    assert_equal "1", form.at_css("input[name='reload']")["value"]
+    schedule = Nokogiri::HTML(html).css("a").find { |link| link.text.include?("Schedule") }
+    assert_includes schedule["href"], "reload=1"
+  end
+
+  test "a list can turn reload off for one placement" do
+    recording = draft_recording("Reload list page", "reload-list")
+    html = ApplicationController.render(
+      RecordingStudioPublishable::QuickActions::ListComponent.new(recording: recording, name: "menu", reload: false),
+      layout: false
+    )
+    form = Nokogiri::HTML(html).css("form").find { |node| node.at_css("button")&.text&.include?("Publish now") }
+
+    assert_equal "0", form.at_css("input[name='reload']")["value"]
+  end
+
+  test "a bad reload value raises" do
+    recording = draft_recording("Bad reload page", "bad-reload")
+
+    error = assert_raises(ArgumentError) do
+      render_quick_actions(recording, reload: "yes")
+    end
+
+    assert_includes error.message, "reload"
+  end
+
   test "a bad control name raises" do
     recording = draft_recording("Bad name page", "bad-name")
 
@@ -524,6 +555,7 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
     assert_equal "post", form["method"]
     assert_equal "patch", form.at_css("input[name='_method']")["value"]
     assert_equal "1", form.at_css("input[name='inline']")["value"]
+    assert_equal "0", form.at_css("input[name='reload']")["value"]
     assert_equal renderer, form.at_css("input[name='quick_actions_renderer']")["value"]
     assert_equal size, form.at_css("input[name='button_size']")["value"] if size
     if name

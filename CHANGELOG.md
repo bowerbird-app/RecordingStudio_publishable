@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-20
+
+### Added
+- `Publishable.to` accepts `reload: true`. After a successful inline publish, unpublish, or modal save, the host page reloads so the rest of the screen can catch up. The default stays the Turbo Stream update of the publish control.
+- `QuickActions::Component` and `ListComponent` accept `reload:` to turn that reload on or off for one control. A per-render value wins over the type.
+
+### Upgrade notes
+- Bump to `1.13.0`. No migration. Leave `reload` off and inline publish stays as it was in 1.12.1. A denial still toasts and does not reload. After a reload that made the page live, the after-publish toast or modal still runs. See UPGRADING.
+- Compare [v1.12.1...v1.13.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.12.1...v1.13.0).
+
 ## [1.12.1] - 2026-12-20
 
 ### Fixed

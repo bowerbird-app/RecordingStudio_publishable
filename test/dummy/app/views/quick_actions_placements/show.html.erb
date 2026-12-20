@@ -15,3 +15,15 @@
   <% dropdown.menu_item(text: "Duplicate", icon: "document-duplicate", type: "button") %>
   <% dropdown.menu_html(render(publishable_quick_actions_list_for(@recording, name: "menu"))) %>
 <% end %>
+
+<%= render FlatPack::SectionTitle::Component.new(title: "Press kit host") %>
+<%= render FlatPack::Stack::Component.new(gap: :sm) do %>
+  <%= render FlatPack::Card::Component.new do |card| %>
+    <% card.body do %>
+      <p id="press-kit-live-state">
+        <%= @recording.current_publishable&.currently_published? ? "Live on the press kit." : "Not on the press kit yet." %>
+      </p>
+    <% end %>
+  <% end %>
+  <%= render RecordingStudioPublishable::QuickActions::Component.new(recording: @recording, name: "press-kit", reload: true) %>
+<% end %>

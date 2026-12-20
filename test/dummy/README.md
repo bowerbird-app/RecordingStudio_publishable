@@ -13,7 +13,7 @@ This Rails app validates `recording_studio_publishable` inside a host applicatio
 - Flatpack CSS and JS loaded the way the [live kit](https://flatpack.bowerbird.io/) does: `flat_pack/variables`, `flat_pack/application`, `flat_pack/rich_text`, then host Tailwind; stylesheets in `manifest.js`; Flatpack controllers lazy-loaded from `importmap.rb`. Icons are server-rendered SVG.
 - Publish settings is a hub. The list starts with Preview or View, then Schedule, SEO, and Social. On desktop the list sits in a card, left-aligned at a narrower width. The title and dropdown keep the full layout width
 - a host **publish dropdown** on the Pages table (`QuickActions`) so a page can go live or unpublish without opening that screen. Schedule, SEO, and Social in the dropdown open those screens. Draft and scheduled menus include Preview. Live menus include View
-- `/publishable/placements` shows that control on the page and, inside a host dropdown named Menu, as one collapsed line that opens the same rows
+- `/publishable/placements` shows that control on the page and, inside a host dropdown named Menu, as one collapsed line that opens the same rows. A Press kit host card uses `reload: true` so the live line updates after publish
 - `/publishable/toolbar` puts that same Draft trigger in an outlined button group, between + Section and More
 - the default public route at `/published/:uuid/:slug`
 - seeded published indexable, published hidden-from-search, scheduled, and draft pages so head tags, `indexable?`, and the three dropdown states can be checked
