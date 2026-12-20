@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-20
+
 ### Fixed
 - A public published page or preview requested as JSON, Turbo Stream, XML, or plain text returns 406 Not Acceptable when that format has no template. HTML still renders, and a missing type-specific HTML template still falls back to the gem page.
+
+### Upgrade notes
+- Bump to `1.11.1`. No migration. A request for a public page or preview in a format with no template now returns 406 instead of 500. HTML is unchanged. See UPGRADING.
+- Compare [v1.11.0...v1.11.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.11.0...v1.11.1).
 
 ## [1.11.0] - 2026-12-19
 

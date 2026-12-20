@@ -1,5 +1,13 @@
 # Upgrading
 
+## 1.11.1 — 406 for unknown public page formats
+
+Install `recording_studio_publishable` 1.11.1. No migration.
+
+A public published page or preview requested as JSON, Turbo Stream, XML, or plain text returns 406 Not Acceptable when that format has no template. HTML still renders. A missing type-specific HTML template still falls back to the gem page. A missing HTML fallback still raises.
+
+Compare [v1.11.0...v1.11.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.11.0...v1.11.1).
+
 ## 1.11.0 — Default SEO and social tags
 
 Install `recording_studio_publishable` 1.11.0. No migration.
