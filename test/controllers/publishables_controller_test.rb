@@ -56,6 +56,19 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "/blogs/#{parent_recording.publishable_child_recording.id}/spring-release-notes"
   end
 
+  test "json preview returns not acceptable" do
+    parent_recording = build_publishable_parent(title: "Spring Release Notes")
+    RecordingStudioPublishable::Services::Publishables::Update.call(
+      parent_recording: parent_recording,
+      actor: @user,
+      attributes: { slug: "spring-release-notes", status: "draft" }
+    ).value!
+
+    get preview_path_for(parent_recording), headers: { "Accept" => "application/json" }
+
+    assert_response :not_acceptable
+  end
+
   test "preview shows the public template to an editor with noindex" do
     parent_recording = build_publishable_parent(title: "Spring Release Notes")
     RecordingStudioPublishable::Services::Publishables::Update.call(

@@ -225,6 +225,8 @@ end
 
 Per-type `public_layout` (from `Publishable.to` or `register_public_renderer`) is the layout for the public page and for preview. `nil` uses the chain above. `false` renders no layout.
 
+Public pages and preview render HTML. A request for JSON, Turbo Stream, XML, plain text, or another format with no matching template gets 406 Not Acceptable. If the type-specific HTML template is missing, the gem still falls back to `recording_studio_publishable/published/show`. A missing HTML fallback still raises.
+
 Public pages set `content_for :document_title` to the SEO title when one is saved, and `content_for :title` to the visible heading. The dummy layout reads `:document_title` for the `<title>` element. Recording Studio's default layout uses `:title` for both, so a host that does not override that layout shows the heading in the browser tab.
 
 Publish screens set `content_for :title`, `content_for :subtitle`, and `flat_pack_page_nav` for back and close. The default layout draws one `FlatPack::PageTitle`. Do not render a second page title in the view body.

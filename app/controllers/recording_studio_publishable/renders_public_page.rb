@@ -157,7 +157,19 @@ module RecordingStudioPublishable
       prepend_view_path(Rails.root.join("app/views")) if defined?(Rails)
       render template: template, layout: layout
     rescue ActionView::MissingTemplate
+      unless html_public_format?
+        head :not_acceptable
+        RecordingStudioPublishable::HttpCache.deny!(self)
+        return
+      end
+
       render template: "recording_studio_publishable/published/show", layout: layout
+    end
+
+    # Turbo Stream's MIME type includes "html", so format.html? is true for it.
+    def html_public_format?
+      format = request.format
+      format.nil? || format.symbol == :html
     end
 
     def assign_parent_recordable_instance_variable

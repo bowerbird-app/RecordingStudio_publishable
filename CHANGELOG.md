@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A public published page or preview requested as JSON, Turbo Stream, XML, or plain text returns 406 Not Acceptable when that format has no template. HTML still renders, and a missing type-specific HTML template still falls back to the gem page.
+
 ## [1.11.0] - 2026-12-19
 
 ### Added
