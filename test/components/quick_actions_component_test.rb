@@ -414,22 +414,27 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
     wrapper_id = RecordingStudioPublishable::QuickActions::Component.wrapper_id(recording, name: "phone")
     row = document.at_css(".fp-button-group-menu__row")
     panel = document.at_css(".fp-button-group-menu__panel")
+    phone_list = panel.at_css(".#{RecordingStudioPublishable::QuickActions::Presenter::TARGET_PARTS.fetch(:phone_list)}")
 
     assert_equal 1, row.css("##{wrapper_id}").length
     refute panel.at_css("##{wrapper_id}")
     refute panel.at_css("##{wrapper_id}_menu")
     refute panel.at_css("##{wrapper_id}_state")
     assert panel.at_css(".fp-menu-collapse")
+    assert phone_list
     assert_publish_form(panel.to_html, recording, size: "sm", renderer: "list", name: "phone")
 
-    dropdown_modal = "#{wrapper_id}-dropdown-schedule"
-    list_modal = "#{wrapper_id}-list-schedule"
-    assert_equal 1, document.css("##{dropdown_modal}").length
-    assert_equal 1, document.css("##{list_modal}").length
-    assert row.at_css("##{dropdown_modal}")
-    assert panel.at_css("##{list_modal}")
-    schedule = panel.css("button").find { |button| button.text.include?("Schedule") }
-    assert_equal list_modal, schedule["data-modal-id"]
+    %w[schedule search social].each do |screen|
+      dropdown_modal = "#{wrapper_id}-dropdown-#{screen}"
+      list_modal = "#{wrapper_id}-list-#{screen}"
+      assert_equal 1, document.css("##{dropdown_modal}").length
+      assert_equal 0, document.css("##{list_modal}").length
+      assert row.at_css("##{dropdown_modal}")
+      refute panel.at_css("##{list_modal}")
+      trigger = phone_list.css("button").find { |button| button["data-modal-id"] == dropdown_modal }
+      assert trigger, "phone menu missing trigger for #{dropdown_modal}"
+    end
+    refute panel.at_css("[data-controller~='flat-pack--modal']")
 
     form = panel.css("form").find { |node| node.at_css("button")&.text&.include?("Publish now") }
     params = {}
@@ -443,6 +448,12 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert recording.reload.current_publishable.currently_published?
+    phone_selector = RecordingStudioPublishable::QuickActions::Presenter.targets_selector(recording, :phone_list)
+    assert_includes response.body, %(targets="#{phone_selector}")
+    stream = Nokogiri::HTML(response.body).css("turbo-stream").find { |node| node["targets"] == phone_selector }
+    phone_html = stream.at_css("template").inner_html
+    assert_includes phone_html, %(data-modal-id="#{wrapper_id}-dropdown-search")
+    refute_includes phone_html, "#{wrapper_id}-list-search"
   end
 
   test "screens in modal render lazy navigable modals and row triggers" do
@@ -455,6 +466,11 @@ class QuickActionsComponentTest < ActionDispatch::IntegrationTest
     assert_modal_triggers(dropdown, recording, renderer: "dropdown", name: "standalone")
     assert_modal_triggers(list, recording, renderer: "list", name: "menu")
     assert_empty dropdown.css("a").map { |link| link.text.squish } & %w[Schedule SEO Social]
+    wrapper = RecordingStudioPublishable::QuickActions::Presenter.wrapper_id(recording, name: "menu")
+    %w[schedule search social].each do |screen|
+      assert_equal 1, list.css("##{wrapper}-list-#{screen}").length
+      refute list.at_css("##{wrapper}-dropdown-#{screen}")
+    end
   end
 
   private

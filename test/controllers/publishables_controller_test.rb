@@ -809,7 +809,7 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     ), headers: { "Accept" => "text/vnd.turbo-stream.html" }
 
     assert_response :success
-    assert_targets parent_recording, :list, :state, :menu_items
+    assert_targets parent_recording, :list, :phone_list, :state, :menu_items
     assert_only_after_publish_uses_a_single_target
     refute_includes response.body, "publishable-quick-actions-alert"
     assert_includes CGI.unescapeHTML(response.body), "Published"
@@ -828,6 +828,14 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     assert_includes renderers, "dropdown"
     assert_includes renderers, "list"
     assert_equal ["menu"], document.css("input[name='quick_actions_name']").map { |node| node["value"] }.uniq
+
+    phone_selector = RecordingStudioPublishable::QuickActions::Presenter.targets_selector(parent_recording, :phone_list)
+    phone_stream = document.css("turbo-stream").find { |node| node["targets"] == phone_selector }
+    phone_html = phone_stream.at_css("template").inner_html
+    wrapper = RecordingStudioPublishable::QuickActions::Presenter.wrapper_id(parent_recording, name: "menu")
+    assert_includes phone_html, %(data-modal-id="#{wrapper}-dropdown-search")
+    refute_includes phone_html, "#{wrapper}-list-search"
+    assert_includes list_html, %(data-modal-id="#{wrapper}-list-search")
   end
 
   test "turbo stream draft updates the inner control with draft actions" do
@@ -1350,6 +1358,13 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     get schedule_path_for(parent_recording), headers: { "Turbo-Frame" => "#{schedule_id}-screen" }
     assert_includes response.body, "data-controller=\"publishable-schedule\""
     assert_includes response.body, "Never"
+
+    list_schedule_id = screen_modal_id(parent_recording, "schedule", renderer: "list")
+    get schedule_path_for(parent_recording), headers: { "Turbo-Frame" => "#{list_schedule_id}-screen" }
+    assert_response :success
+    list_frame = Nokogiri::HTML(response.body).at_css("turbo-frame##{list_schedule_id}-screen")
+    assert list_frame
+    assert_equal "Schedule", list_frame.at_css("[data-fp-screen]")["data-title"]
   end
 
   test "a view-only frame request is forbidden and hides the draft" do

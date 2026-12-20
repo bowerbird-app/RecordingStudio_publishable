@@ -66,15 +66,12 @@ module RecordingStudioPublishable
       end
 
       # Phone row for a collapsing button group. The wide control stays the dropdown.
-      # The row uses the other renderer so its modal ids are not the wide control's ids.
+      # The row opens the wide control's screen modals. It does not render them again.
       def menu_row
-        row = presenter.with_renderer(menu_row_renderer)
-        safe_join([
-          tag.div(class: row.target_classes(:list)) do
-            render(ListBodyComponent.new(presenter: row))
-          end,
-          modal_markup(row)
-        ].compact)
+        row = presenter.for_phone_menu
+        tag.div(class: row.target_classes(:phone_list)) do
+          render(ListBodyComponent.new(presenter: row))
+        end
       end
 
       def screen_modals
@@ -82,10 +79,6 @@ module RecordingStudioPublishable
       end
 
       private
-
-      def menu_row_renderer
-        presenter.renderer == "list" ? "dropdown" : "list"
-      end
 
       def modal_markup(source)
         return unless RecordingStudioPublishable.configuration.screens_in_modal?

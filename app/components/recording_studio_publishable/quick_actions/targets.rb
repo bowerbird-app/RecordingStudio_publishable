@@ -9,7 +9,8 @@ module RecordingStudioPublishable
       TARGET_PARTS = {
         state: "publishable-quick-actions-state",
         menu_items: "publishable-quick-actions-menu-items",
-        list: "publishable-quick-actions-list"
+        list: "publishable-quick-actions-list",
+        phone_list: "publishable-quick-actions-phone-list"
       }.freeze
 
       def self.included(base)

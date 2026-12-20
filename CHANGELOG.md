@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-20
+
+### Fixed
+- A button group phone menu no longer renders the Schedule, SEO, and Social modals a second time. The phone rows open the wide dropdown's modals. The phone list still collapses, and Turbo still refreshes it after publish or unpublish.
+
+### Upgrade notes
+- Bump to `1.12.1`. No migration. Phone menu rows now use the dropdown modal ids (`…-dropdown-schedule`, `…-dropdown-search`, `…-dropdown-social`). A standalone `ListComponent` still uses its own list modal ids. See UPGRADING.
+- Compare [v1.12.0...v1.12.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.12.0...v1.12.1).
+
 ## [1.12.0] - 2026-12-20
 
 ### Added

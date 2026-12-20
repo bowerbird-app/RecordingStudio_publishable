@@ -1,5 +1,15 @@
 # Upgrading
 
+## 1.12.1 — Phone menu shares the dropdown screen modals
+
+Install `recording_studio_publishable` 1.12.1. No migration.
+
+A host button group with `collapse: :menu` still asks the publish control for `menu_row`. That phone row still shows the collapsed publish section. It no longer renders a second set of Schedule, SEO, and Social modals. The phone rows open the dropdown modals, whose ids end in `-dropdown-schedule`, `-dropdown-search`, and `-dropdown-social`.
+
+Turbo still refreshes the phone list after publish or unpublish. That update now targets `.publishable-quick-actions-phone-list`. A standalone list still uses `.publishable-quick-actions-list` and its own `-list-` modal ids.
+
+Compare [v1.12.0...v1.12.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.12.0...v1.12.1).
+
 ## 1.12.0 — Opt-in saved HTML for public pages
 
 Install `recording_studio_publishable` 1.12.0. No migration.

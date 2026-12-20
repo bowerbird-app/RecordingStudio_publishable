@@ -37,9 +37,10 @@ module RecordingStudioPublishable
         @appearance = display.fetch(:appearance)
         @name = display[:name]
         @renderer = display.fetch(:renderer)
+        @modal_renderer = display[:modal_renderer].presence || @renderer
       end
 
-      attr_reader :recording, :size, :alert, :appearance, :name, :renderer, :routes
+      attr_reader :recording, :size, :alert, :appearance, :name, :renderer, :modal_renderer, :routes
 
       def wrapper_id = self.class.wrapper_id(recording, name: name)
       def state_id = "#{wrapper_id}_state"
@@ -47,16 +48,11 @@ module RecordingStudioPublishable
       def menu_body_id = "#{wrapper_id}_menu_items"
       def list_body_id = "#{wrapper_id}_list"
 
-      def with_renderer(renderer)
-        self.class.new(
-          recording: recording,
-          routes: routes,
-          size: size,
-          alert: alert,
-          appearance: appearance,
-          name: name,
-          renderer: renderer
-        )
+      def with_renderer(renderer) = copy(renderer: renderer, modal_renderer: renderer)
+      def with_modal_renderer(modal_renderer) = copy(renderer: renderer, modal_renderer: modal_renderer)
+
+      def for_phone_menu
+        with_renderer(renderer == "list" ? "dropdown" : "list").with_modal_renderer(modal_renderer)
       end
 
       def closed_state
@@ -84,7 +80,7 @@ module RecordingStudioPublishable
       end
 
       def rows
-        MenuRows.new(self).to_a
+        @rows ||= MenuRows.new(self).to_a
       end
 
       def form_params
@@ -102,11 +98,17 @@ module RecordingStudioPublishable
 
       def modal_screens = schedule_enabled? ? %i[schedule search social] : %i[search social]
 
-      def modal_id_for(screen) = ScreenModal.modal_id(wrapper_id: wrapper_id, renderer: renderer, screen: screen)
+      def modal_id_for(screen) = ScreenModal.modal_id(wrapper_id: wrapper_id, renderer: modal_renderer, screen: screen)
 
       def screen_path(screen) = job_path(screen)
 
       private
+
+      def copy(renderer:, modal_renderer:)
+        self.class.new(
+          recording:, routes:, size:, alert:, appearance:, name:, renderer:, modal_renderer:
+        )
+      end
 
       def scheduled_trigger_text
         publishable = recording.current_publishable
