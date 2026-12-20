@@ -164,6 +164,31 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, 'property="og:site_name" content="Studio"'
   end
 
+  test "html published page still renders" do
+    publishable_recording = publish_public_page(title: "Public page", slug: "public-page")
+
+    get "/published/#{publishable_recording.id}/public-page"
+
+    assert_response :success
+    assert_includes response.body, "Public page"
+  end
+
+  test "json published page returns not acceptable" do
+    assert_published_format_not_acceptable("application/json")
+  end
+
+  test "turbo stream published page returns not acceptable" do
+    assert_published_format_not_acceptable("text/vnd.turbo-stream.html")
+  end
+
+  test "xml published page returns not acceptable" do
+    assert_published_format_not_acceptable("application/xml")
+  end
+
+  test "plain text published page returns not acceptable" do
+    assert_published_format_not_acceptable("text/plain")
+  end
+
   test "published page falls back to the gem template when the conventional template is missing" do
     root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Public workspace"))
     parent_recording = RecordingStudio::Recording.create!(recordable: Page.create!(title: "Missing template page"),
@@ -185,6 +210,31 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "Parent recordable"
     assert_includes response.body, "Page"
+  end
+
+  test "missing html fallback still raises" do
+    publishable_recording = publish_public_page(title: "Missing fallback page", slug: "public-page")
+    controller = RecordingStudioPublishable::PublishedController
+    original_template = controller.instance_method(:public_template)
+    original_render = controller.instance_method(:render)
+
+    controller.define_method(:public_template) { "missing/template" }
+    controller.define_method(:render) do |*args, **kwargs, &block|
+      template = kwargs[:template]
+      template ||= args.first[:template] if args.first.is_a?(Hash)
+      raise ActionView::MissingTemplate.new([], template.to_s, [], false, {}) if template.present?
+
+      original_render.bind_call(self, *args, **kwargs, &block)
+    end
+
+    begin
+      assert_raises(ActionView::MissingTemplate) do
+        get "/published/#{publishable_recording.id}/public-page"
+      end
+    ensure
+      controller.define_method(:public_template, original_template)
+      controller.define_method(:render, original_render)
+    end
   end
 
   test "stale slugs redirect to the canonical path" do
@@ -348,5 +398,25 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
       assert_response :not_found, attributes.fetch(:slug)
       refute_includes response.body, secret
     end
+  end
+
+  private
+
+  def publish_public_page(title:, slug:)
+    root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Public workspace"))
+    parent_recording = RecordingStudio::Recording.create!(recordable: Page.create!(title: title),
+                                                          parent_recording: root)
+    RecordingStudioPublishable::Services::Publishables::Update.call(
+      parent_recording: parent_recording,
+      attributes: { slug: slug, status: "published" }
+    ).value
+  end
+
+  def assert_published_format_not_acceptable(accept)
+    publishable_recording = publish_public_page(title: "Public page", slug: "public-page")
+
+    get "/published/#{publishable_recording.id}/public-page", headers: { "Accept" => accept }
+
+    assert_response :not_acceptable
   end
 end
