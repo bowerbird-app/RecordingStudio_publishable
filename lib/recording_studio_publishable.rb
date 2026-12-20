@@ -20,6 +20,9 @@ require "recording_studio_publishable/share_preview"
 require "recording_studio_publishable/share_sheet"
 require "recording_studio_publishable/http_cache_policy"
 require "recording_studio_publishable/http_cache"
+require "recording_studio_publishable/saved_html_policy"
+require "recording_studio_publishable/saved_html"
+require "recording_studio_publishable/saved_html_rebuild_job"
 require "recording_studio_publishable/routing"
 require "recording_studio_publishable/public_read"
 require "recording_studio_publishable/reads"
@@ -62,6 +65,16 @@ module RecordingStudioPublishable
 
     def subscribe(name, &)
       LifecycleNotifications.subscribe(name, &)
+    end
+
+    def rebuild_saved_html!(recording)
+      SavedHtml.delete_for(recording)
+      return unless SavedHtml.cache_available?
+
+      parent = SavedHtml.parent_recording_for(recording)
+      return unless parent
+
+      SavedHtmlRebuildJob.perform_later(parent.id.to_s)
     end
   end
 end

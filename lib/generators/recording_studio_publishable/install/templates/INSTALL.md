@@ -18,3 +18,4 @@ Configuration notes:
 - `config.layout` controls the engine layout globally.
 - `config.register_public_renderer("Page", controller: "pages", action: :show)` overrides the default `Page -> pages#show` public rendering convention.
 - A recordable can opt into a shared cache of its live public show with `publishable_http_cache(request)`. See the README. The hook can read `Current.actor`. A public policy strips `Set-Cookie`. Skip host filters that change the HTML per visitor in the host's own setup.
+- The same recordable can save that anonymous HTML with `publishable_saved_html`. Call `rebuild_saved_html!` after a body edit. RecordingStudioCache must be loaded. See the README.

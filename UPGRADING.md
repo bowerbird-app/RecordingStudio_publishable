@@ -1,5 +1,41 @@
 # Upgrading
 
+## 1.12.0 — Opt-in saved HTML for public pages
+
+Install `recording_studio_publishable` 1.12.0. No migration.
+
+A published show stays private unless the recordable opts in with `publishable_http_cache`. Saved HTML uses that same rule. Anonymous HTML can change per request through a session, CSRF token, CSP nonce, or device cookie.
+
+Add RecordingStudioCache on the host if it is not already there. Publishable does not depend on it. Without that gem, the opt-in does nothing and the page renders as before. Do not store this HTML in Recording Studio Artifacts. An Artifacts URL would skip Publishable's visibility checks, including embargoed content.
+
+```ruby
+def publishable_http_cache(_request)
+  RecordingStudioPublishable::HttpCachePolicy.new(public: true, max_age: 300, etag: "#{id}:#{updated_at.to_i}")
+end
+
+def publishable_saved_html
+  RecordingStudioPublishable::SavedHtmlPolicy.new
+end
+```
+
+`SavedHtmlPolicy.new` keeps the copy until something rebuilds or deletes it. Pass `expires_in: 1.hour` to expire it after that time.
+
+The saved copy is served only for an anonymous HTML request of a live page. Owner previews, signed-in visitors, visitors with grants, and early access still render their own page. An unpublished page is not served from a saved copy. JSON, Turbo Stream, XML, and text requests still return 406 when that format has no template.
+
+When the page body changes, call the trigger. It drops the old copy and rebuilds in the background so the new copy is ready before anyone visits:
+
+```ruby
+recording.rebuild_publishable_saved_html!
+# or
+RecordingStudioPublishable.rebuild_saved_html!(recording)
+```
+
+Publish, unpublish, a live SEO or slug edit, and a scheduled window already enqueue that rebuild. Parent content `revise` does not. Call the trigger from the recordable after that edit. An embargo lift also does not emit a Publishable event. Call the trigger from the recordable or the embargo integration when the embargo lifts. Publishable does not depend on Embargo.
+
+Press Kits need their own follow-up to opt in and call the trigger.
+
+Compare [v1.11.1...v1.12.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.11.1...v1.12.0).
+
 ## 1.11.1 — 406 for unknown public page formats
 
 Install `recording_studio_publishable` 1.11.1. No migration.

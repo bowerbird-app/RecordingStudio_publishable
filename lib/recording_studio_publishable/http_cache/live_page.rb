@@ -2,6 +2,11 @@
 
 module RecordingStudioPublishable
   module HttpCache
+    def public_policy?(policy)
+      policy.respond_to?(:public?) && policy.public?
+    end
+    module_function :public_policy?
+
     class << self
       private
 
@@ -45,10 +50,6 @@ module RecordingStudioPublishable
 
       def live_publishable?(publishable)
         publishable.respond_to?(:currently_published?) && publishable.currently_published?
-      end
-
-      def public_policy?(policy)
-        policy.respond_to?(:public?) && policy.public?
       end
 
       def policy_for(recordable, request)

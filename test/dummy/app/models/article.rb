@@ -34,4 +34,8 @@ class Article < ApplicationRecord
       etag: [id, updated_at&.utc&.iso8601(6), title].join(":")
     )
   end
+
+  def publishable_saved_html
+    RecordingStudioPublishable::SavedHtmlPolicy.new
+  end
 end

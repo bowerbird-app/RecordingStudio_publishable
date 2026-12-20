@@ -105,5 +105,9 @@ module RecordingStudioPublishable
     def publishable_public_read
       RecordingStudioPublishable::PublicRead.for(self)
     end
+
+    def rebuild_publishable_saved_html!
+      RecordingStudioPublishable.rebuild_saved_html!(self)
+    end
   end
 end
