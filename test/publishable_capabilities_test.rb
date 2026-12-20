@@ -61,10 +61,11 @@ class PublishableCapabilitiesTest < Minitest::Test
       end
     end
 
-    klass.include(RecordingStudio::Capabilities::Publishable.to(schedule: false, seo: true))
+    klass.include(RecordingStudio::Capabilities::Publishable.to(schedule: false, seo: true, reload: true))
 
     assert RecordingStudio.capability_enabled?(:publishable, for: klass)
-    assert_equal({ schedule: false, seo: true }, RecordingStudio.capability_options(:publishable, for: klass))
+    options = RecordingStudio.capability_options(:publishable, for: klass)
+    assert_equal({ schedule: false, seo: true, reload: true }, options)
     assert_includes klass.ancestors, RecordingStudio::Capabilities::Publishable::RecordableMethods
     refute_respond_to klass, :recording_studio_publishable
     refute_respond_to klass, :configure_publishable!

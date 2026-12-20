@@ -110,7 +110,14 @@ class QuickActionsPlacementsTest < ActionDispatch::IntegrationTest
     assert_includes standalone.text, "Draft"
     assert_publish_form(standalone)
     assert_equal "dropdown", standalone.at_css("input[name='quick_actions_renderer']")["value"]
-    assert_equal 1, document.css("[data-controller~='publishable-quick-actions']").length
+    assert_equal 2, document.css("[data-controller~='publishable-quick-actions']").length
+
+    press_kit_id = wrapper_id(recording, "press-kit")
+    press_kit = document.at_css("##{press_kit_id}")
+    assert press_kit
+    assert_equal "1", press_kit.at_css("input[name='reload']")["value"]
+    assert_equal "0", standalone.at_css("input[name='reload']")["value"]
+    assert_includes document.at_css("#press-kit-live-state").text, "Not on the press kit yet."
 
     host_menu = document.css("[role='menu']").find { |node| node.text.include?("Rename") }
     assert host_menu
@@ -138,6 +145,7 @@ class QuickActionsPlacementsTest < ActionDispatch::IntegrationTest
     assert_includes headings, "Where it sits"
     assert_includes headings, "Publishable button"
     assert_includes headings, "Inside a host dropdown"
+    assert_includes headings, "Press kit host"
   end
 
   test "publishing from the menu rows updates the standalone dropdown" do

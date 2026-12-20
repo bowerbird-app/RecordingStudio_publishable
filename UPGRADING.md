@@ -1,5 +1,30 @@
 # Upgrading
 
+## 1.13.0 — Reload the page after a publish transition
+
+Install `recording_studio_publishable` 1.13.0. No migration.
+
+Inline publish and unpublish still update the publish control in place. A host page that also changes other content on publish can ask for a full reload:
+
+```ruby
+include RecordingStudio::Capabilities::Publishable.to(
+  public_controller: "press_kits",
+  public_action: :show,
+  reload: true
+)
+```
+
+One control can opt in or out without changing the type:
+
+```erb
+<%= render RecordingStudioPublishable::QuickActions::Component.new(recording: recording, reload: true) %>
+<%= render RecordingStudioPublishable::QuickActions::ListComponent.new(recording: recording, name: "menu", reload: false) %>
+```
+
+The per-render value wins. Desktop rows, phone menu rows, and schedule modal saves all follow the same flag. A denied publish still toasts and leaves the page as it is. After a reload that made the page live, the after-publish toast or modal still runs. Leave `reload` off and 1.12.1 behaviour stays.
+
+Compare [v1.12.1...v1.13.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.12.1...v1.13.0).
+
 ## 1.12.1 — Phone menu shares the dropdown screen modals
 
 Install `recording_studio_publishable` 1.12.1. No migration.

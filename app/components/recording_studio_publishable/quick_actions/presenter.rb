@@ -38,9 +38,10 @@ module RecordingStudioPublishable
         @name = display[:name]
         @renderer = display.fetch(:renderer)
         @modal_renderer = display[:modal_renderer].presence || @renderer
+        @reload = display[:reload]
       end
 
-      attr_reader :recording, :size, :alert, :appearance, :name, :renderer, :modal_renderer, :routes
+      attr_reader :recording, :size, :alert, :appearance, :name, :renderer, :modal_renderer, :routes, :reload
 
       def wrapper_id = self.class.wrapper_id(recording, name: name)
       def state_id = "#{wrapper_id}_state"
@@ -66,18 +67,14 @@ module RecordingStudioPublishable
         closed_state == :scheduled ? scheduled_trigger_text : Copy.t("status.#{closed_state}")
       end
 
-      def state
-        appearance.state_config(closed_state)
-      end
+      def state = appearance.state_config(closed_state)
 
       def style = state[:style]
       def icon = state[:icon]
       def icon_variant = state[:icon_variant]
       def icon_style = state[:icon_style]
 
-      def press
-        FlatPack::Button::StyleRegistry.press_for(style).to_s
-      end
+      def press = FlatPack::Button::StyleRegistry.press_for(style).to_s
 
       def rows
         @rows ||= MenuRows.new(self).to_a
@@ -88,25 +85,30 @@ module RecordingStudioPublishable
           inline: 1,
           button_size: size,
           quick_actions_name: name,
-          quick_actions_renderer: renderer
+          quick_actions_renderer: renderer,
+          reload: reload? ? 1 : 0
         }.merge(appearance.transition_style_params).compact
       end
 
-      def schedule_enabled?
-        RecordingStudioPublishable.configuration.schedule_enabled_for(recording.recordable_type)
-      end
+      def reload? = reload.nil? ? RecordingStudioPublishable::Reload.enabled_for?(recording.recordable_type) : reload
+
+      def schedule_enabled? = RecordingStudioPublishable.configuration.schedule_enabled_for(recording.recordable_type)
 
       def modal_screens = schedule_enabled? ? %i[schedule search social] : %i[search social]
 
       def modal_id_for(screen) = ScreenModal.modal_id(wrapper_id: wrapper_id, renderer: modal_renderer, screen: screen)
 
-      def screen_path(screen) = job_path(screen)
+      def screen_path(screen)
+        path = job_path(screen)
+        separator = path.include?("?") ? "&" : "?"
+        "#{path}#{separator}reload=#{reload? ? 1 : 0}"
+      end
 
       private
 
       def copy(renderer:, modal_renderer:)
         self.class.new(
-          recording:, routes:, size:, alert:, appearance:, name:, renderer:, modal_renderer:
+          recording:, routes:, size:, alert:, appearance:, name:, renderer:, modal_renderer:, reload:
         )
       end
 

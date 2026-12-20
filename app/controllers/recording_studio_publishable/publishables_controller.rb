@@ -215,6 +215,7 @@ module RecordingStudioPublishable
         ["(UTC#{zone.formatted_offset}) #{zone.name}", zone.name]
       end
       @social_image_attachments = @publishable_recording ? direct_image_attachments_for(@publishable_recording) : []
+      @reload_page = reload_requested?
     end
 
     def assign_publishable_success_state
@@ -289,6 +290,49 @@ module RecordingStudioPublishable
       params[:inline].present? || turbo_stream_request?
     end
 
+    def reload_requested?
+      RecordingStudioPublishable::Reload.requested?(params, @parent_recording.recordable_type)
+    end
+
+    def reload_after_success(previous:, current:, notice:)
+      remember_after_publish!(previous, current)
+      flash[:notice] = notice if notice.present?
+
+      if turbo_stream_request? || request.headers["Turbo-Frame"].present?
+        return render :reload, formats: [:turbo_stream]
+      end
+
+      redirect_back(
+        fallback_location: inline_fallback_location,
+        status: :see_other,
+        allow_other_host: false
+      )
+    end
+
+    def remember_after_publish!(previous, current)
+      signal = after_publish_signal(previous, current)
+      return unless signal.toast? || signal.modal?
+
+      flash[:publishable_just_published] = "1"
+    end
+
+    def reload_transition_notice(previous, current, warnings)
+      warning_text = Array(warnings).filter_map { |warning| warning.to_s.presence }
+      return warning_text.join("\n") if warning_text.any?
+
+      signal = after_publish_signal(previous, current)
+      return if signal.toast? || signal.modal?
+
+      Copy.t("flashes.status_updated")
+    end
+
+    def reload_modal_notice(job, previous, current)
+      signal = after_publish_signal(previous, current)
+      return if signal.toast? || signal.modal?
+
+      job.notice.presence || Copy.t("flashes.saved")
+    end
+
     def turbo_stream_request?
       return true if request.format.symbol == :turbo_stream
 
@@ -299,6 +343,14 @@ module RecordingStudioPublishable
       if result.failure? || publishable.blank?
         message = result.error.presence || Copy.t("flashes.update_failed")
         return render_inline_transition(alert: message, status: :unprocessable_entity)
+      end
+
+      if reload_requested?
+        return reload_after_success(
+          previous: previous,
+          current: publishable,
+          notice: reload_transition_notice(previous, publishable, warnings)
+        )
       end
 
       assign_inline_after_publish!(previous, publishable)
@@ -329,6 +381,7 @@ module RecordingStudioPublishable
       renderer = attributes.delete(:renderer) || "dropdown"
       name = attributes.delete(:name)
       size = attributes.delete(:size) || :md
+      reload = attributes.delete(:reload)
 
       RecordingStudioPublishable::QuickActions::Presenter.new(
         recording: @parent_recording,
@@ -337,6 +390,7 @@ module RecordingStudioPublishable
         appearance: RecordingStudioPublishable::QuickActions::Appearance.from(attributes),
         name: name,
         renderer: renderer,
+        reload: reload,
         routes: helpers
       )
     end
@@ -519,6 +573,14 @@ module RecordingStudioPublishable
     def render_modal_save(job, previous_publishable)
       @parent_recording.reload
       current = @parent_recording.publishable_child_recording&.recordable
+      if reload_requested?
+        return reload_after_success(
+          previous: previous_publishable,
+          current: current,
+          notice: reload_modal_notice(job, previous_publishable, current)
+        )
+      end
+
       signal = after_publish_signal(previous_publishable, current)
       @modal_id = publishable_screen_modal_id_for(job.key)
       @modal_toast = modal_save_toast(signal)

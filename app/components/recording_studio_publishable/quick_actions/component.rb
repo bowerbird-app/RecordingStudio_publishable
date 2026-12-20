@@ -11,10 +11,11 @@ module RecordingStudioPublishable
         @size = self.class.normalize_size(size)
         @alert = alert
         @name = self.class.normalize_name(name)
+        @reload = RecordingStudioPublishable::Reload.parse_option(options.delete(:reload))
         @appearance = Appearance.from(options)
       end
 
-      attr_reader :recording, :size, :alert, :appearance, :name
+      attr_reader :recording, :size, :alert, :appearance, :name, :reload
 
       def self.normalize_size(value)
         size = value.to_s.to_sym
@@ -37,12 +38,17 @@ module RecordingStudioPublishable
           appearance: appearance,
           name: name,
           renderer: renderer_name,
+          reload: reload,
           routes: helpers
         )
       end
 
       def renderer_name
         "dropdown"
+      end
+
+      def after_publish_after_reload
+        helpers.publishable_after_publish_after_reload(recording)
       end
 
       def dropdown_kwargs

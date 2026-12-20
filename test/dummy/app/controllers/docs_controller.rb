@@ -327,6 +327,12 @@ class DocsController < ApplicationController
             type: "Hash",
             required: false,
             description: "Per-state style, icon, icon_variant, and icon_style overrides for :draft, :scheduled, and :published. Wins over config."
+          },
+          {
+            name: "reload:",
+            type: "Boolean",
+            required: false,
+            description: "Reload the host page after publish, unpublish, or a modal save. Wins over the type. Omit it to use the type."
           }
         ],
         preview: :quick_actions,
@@ -356,6 +362,12 @@ class DocsController < ApplicationController
             type: "String",
             required: false,
             description: "Short slug so this list does not share an id with a dropdown for the same page."
+          },
+          {
+            name: "reload:",
+            type: "Boolean",
+            required: false,
+            description: "Reload the host page after publish, unpublish, or a modal save. Wins over the type. Omit it to use the type."
           }
         ],
         preview: :quick_actions_list,

@@ -838,6 +838,181 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
     assert_includes list_html, %(data-modal-id="#{wrapper}-list-search")
   end
 
+  test "turbo stream publish still updates the control when reload is off" do
+    parent_recording = build_publishable_parent(title: "Async stays put")
+
+    patch turbo_publish_path(parent_recording), headers: turbo_headers.merge("HTTP_REFERER" => "http://www.example.com/press")
+
+    assert_response :success
+    assert_equal "text/vnd.turbo-stream.html", response.media_type
+    refute_includes response.body, %(action="refresh")
+    assert_targets parent_recording, :state, :menu_items
+    assert parent_recording.reload.current_publishable.currently_published?
+  end
+
+  test "a type reload refreshes the page after turbo publish" do
+    parent_recording = build_page_parent(title: "Reload type page")
+
+    with_reload(Page, true) do
+      patch turbo_publish_path(parent_recording), headers: turbo_headers
+    end
+
+    assert_response :success
+    assert_equal "text/vnd.turbo-stream.html", response.media_type
+    assert_includes response.body, %(action="refresh")
+    refute_includes response.body, %(targets=")
+    assert_equal "1", flash[:publishable_just_published]
+    assert parent_recording.reload.currently_published?
+  end
+
+  test "a component reload override refreshes even when the type stays async" do
+    parent_recording = build_publishable_parent(title: "Reload override page")
+
+    patch recording_studio_publishable.transition_recording_publishable_path(
+      recording_id: parent_recording.id,
+      transition: "publish",
+      inline: 1,
+      reload: 1
+    ), headers: turbo_headers
+
+    assert_response :success
+    assert_includes response.body, %(action="refresh")
+    assert_equal "1", flash[:publishable_just_published]
+    assert parent_recording.reload.current_publishable.currently_published?
+  end
+
+  test "a component can keep the turbo update when the type asks to reload" do
+    parent_recording = build_page_parent(title: "Stay async page")
+
+    with_reload(Page, true) do
+      patch recording_studio_publishable.transition_recording_publishable_path(
+        recording_id: parent_recording.id,
+        transition: "publish",
+        inline: 1,
+        reload: 0
+      ), headers: turbo_headers
+    end
+
+    assert_response :success
+    refute_includes response.body, %(action="refresh")
+    assert_targets parent_recording, :state
+    assert parent_recording.reload.currently_published?
+  end
+
+  test "reload unpublish refreshes and leaves a notice" do
+    parent_recording = build_publishable_parent(title: "Reload unpublish page")
+    publish_parent_recording!(parent_recording)
+
+    patch recording_studio_publishable.transition_recording_publishable_path(
+      recording_id: parent_recording.id,
+      transition: "draft",
+      inline: 1,
+      reload: 1
+    ), headers: turbo_headers
+
+    assert_response :success
+    assert_includes response.body, %(action="refresh")
+    assert_equal "Publishable status updated", flash[:notice]
+    assert parent_recording.reload.current_publishable.draft_state?
+  end
+
+  test "reload html publish redirects back to the host page" do
+    parent_recording = build_publishable_parent(title: "Reload html page")
+
+    patch recording_studio_publishable.transition_recording_publishable_path(
+      recording_id: parent_recording.id,
+      transition: "publish",
+      inline: 1,
+      reload: 1
+    ), headers: { "HTTP_REFERER" => "http://www.example.com/" }
+
+    assert_redirected_to "http://www.example.com/"
+    follow_redirect!
+    assert_response :success
+    assert parent_recording.reload.current_publishable.currently_published?
+  end
+
+  test "a denied reload publish still toasts and does not refresh" do
+    parent_recording = build_publishable_parent(title: "Reload denied page")
+    gate = RecordingStudioPublishable::PublishGate::NAME
+    check = "reload.paid_plan"
+    RecordingStudio.register_gate(gate, check) do
+      RecordingStudio::GateDecision.deny(reason: "Publishing is part of the paid plan.", code: :paid_plan)
+    end
+
+    patch recording_studio_publishable.transition_recording_publishable_path(
+      recording_id: parent_recording.id,
+      transition: "publish",
+      inline: 1,
+      reload: 1
+    ), headers: turbo_headers
+
+    assert_response :unprocessable_entity
+    assert_equal "text/vnd.turbo-stream.html", response.media_type
+    refute_includes response.body, %(action="refresh")
+    assert_includes response.body, "Publishing is part of the paid plan."
+    refute parent_recording.reload.current_publishable&.currently_published?
+  ensure
+    RecordingStudio::Gates.unregister(gate, check)
+  end
+
+  test "a reload schedule modal save refreshes the host page" do
+    parent_recording = build_publishable_parent(title: "Reload modal schedule")
+    modal_id = screen_modal_id(parent_recording, "schedule")
+    publish_at = 2.days.from_now.utc.strftime("%Y-%m-%dT%H:%M")
+
+    patch recording_studio_publishable.publishable_path(recording_id: parent_recording.id),
+          params: {
+            section: "schedule",
+            reload: 1,
+            publishable: { publish_at: publish_at, time_zone: "UTC" }
+          },
+          headers: { "Turbo-Frame" => "#{modal_id}-screen", "Accept" => "text/vnd.turbo-stream.html" }
+
+    assert_response :success
+    assert_includes response.body, %(action="refresh")
+    refute_includes response.body, %(action="flat_pack_modal_close")
+    assert_equal "Times saved.", flash[:notice]
+    assert parent_recording.reload.current_publishable.scheduled_for_future?
+  end
+
+  test "a schedule modal save stays async when reload is off" do
+    parent_recording = build_publishable_parent(title: "Async modal schedule")
+    modal_id = screen_modal_id(parent_recording, "schedule")
+    publish_at = 2.days.from_now.utc.strftime("%Y-%m-%dT%H:%M")
+
+    patch recording_studio_publishable.publishable_path(recording_id: parent_recording.id),
+          params: {
+            section: "schedule",
+            reload: 0,
+            publishable: { publish_at: publish_at, time_zone: "UTC" }
+          },
+          headers: { "Turbo-Frame" => "#{modal_id}-screen" }
+
+    assert_response :success
+    refute_includes response.body, %(action="refresh")
+    assert_includes response.body, %(action="flat_pack_modal_close")
+    assert parent_recording.reload.current_publishable.scheduled_for_future?
+  end
+
+  test "after a reload publish the host page still shows the after-publish modal" do
+    parent_recording = build_page_parent(title: "Reload share page")
+
+    patch recording_studio_publishable.transition_recording_publishable_path(
+      recording_id: parent_recording.id,
+      transition: "publish",
+      inline: 1,
+      reload: 1
+    ), headers: turbo_headers
+
+    assert_response :success
+    follow_reload_of_home!
+
+    assert_response :success
+    assert_includes response.body, "publishable-after-publish"
+    assert_includes response.body, "Published."
+  end
+
   test "turbo stream draft updates the inner control with draft actions" do
     parent_recording = build_publishable_parent(title: "Stream Draft Page")
     publish_parent_recording!(parent_recording)
@@ -1556,6 +1731,18 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
 
   def live_celebration_path(parent_recording)
     "/live/#{parent_recording.id}"
+  end
+
+  def with_reload(recordable_class, value)
+    previous = RecordingStudio.capability_options(:publishable, for: recordable_class).to_h.symbolize_keys
+    RecordingStudio.set_capability_options(:publishable, on: recordable_class, **previous.merge(reload: value))
+    yield
+  ensure
+    RecordingStudio.set_capability_options(:publishable, on: recordable_class, **previous) if previous
+  end
+
+  def follow_reload_of_home!
+    get "/"
   end
 
   def with_after_publish(recordable_class, **overrides)
