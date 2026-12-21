@@ -151,7 +151,17 @@ A request that loads several of those recordables, or their parent recordings, s
 
 `RecordingStudio::Recording.currently_published` is the same window for one recording and its kept publishable child. It does not require that recording to be the newest parent of the recordable. Chain it with other recording conditions. These scopes do not grant access. Accessible still decides who can read a root.
 
-`publishable_head_tags` emits description, canonical, robots, and social tags for live pages. It does not emit `<title>` and does not take a `title:` argument. Layouts should yield `publishable_document_title` as the single document title. On Preview it emits only `noindex,nofollow`. Both helpers share one tag renderer.
+`publishable_head_tags` emits description, canonical, robots, and social tags for live pages. It does not emit `<title>` and does not take a `title:` argument. Layouts should yield `publishable_document_title` as the single document title. On Preview it emits only `noindex,nofollow`. Both helpers share one tag renderer. The engine includes `publishable_head_tags` and `publishable_document_title` on Action View, so a host view or a mounted engine can call them without including `RecordingStudioPublishable::ApplicationHelper`.
+
+`publishable_head_tags` defaults to `layout_slots: false`. That return value is the full tag set. On Recording Studio's default layout, pass `layout_slots: true` and put the return value in `:head`.
+
+```erb
+<% content_for :head do %>
+  <%= publishable_head_tags(layout_slots: true) %>
+<% end %>
+```
+
+That fills `:document_title`, `:seo_description`, `:og_title`, `:og_description`, `:og_type`, and `:og_url` when those slots are empty. The layout writes those tags. The helper returns canonical, robots, `og:image`, `og:image:width`, `og:image:height`, and Twitter tags. A slot the view already set stays as it is. With SEO disabled for the type, `:seo_description` stays empty and canonical is omitted. On Preview, `layout_slots: true` still returns `noindex,nofollow` and fills `:document_title` when the view has not set it.
 
 `seo_head_tags` is the same renderer for a static page that has no publishable record. Host views and mounted engines can call it. The engine includes it on Action View. On Recording Studio's default layout it fills `:document_title`, `:seo_description`, `:og_title`, `:og_description`, `:og_type`, and `:og_url`, then returns only the tags that layout does not already write: canonical, robots, `og:image`, Twitter tags, and optional JSON-LD. Put that return value in `content_for :head` or in `recording_studio/_default_layout_head`.
 
@@ -168,7 +178,7 @@ A request that loads several of those recordables, or their parent recordings, s
 
 A relative `canonical_url`, `public_url`, or `social_image_url` becomes absolute with `request.base_url`. `og_type` defaults to `"website"`. `robots` defaults to `index,follow`. Pass `robots: false` to omit the robots tag. `site_name` falls back to `config.site_name`. `social_image_url` falls back to `config.default_social_image`. `json_ld` accepts a Hash, an Array of Hashes, or a JSON string and is escaped so `</script>` cannot leave the tag.
 
-Pass `layout_slots: false` or `standalone: true` on a page that does not use the default layout. That return value is the full tag set, including description and Open Graph tags.
+Pass `layout_slots: false` or `standalone: true` to `seo_head_tags` on a page that does not use the default layout. That return value is the full tag set, including description and Open Graph tags.
 
 ```erb
 <%= seo_head_tags(

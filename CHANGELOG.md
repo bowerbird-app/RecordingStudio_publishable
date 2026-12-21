@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-21
+
+### Added
+- `publishable_head_tags` accepts `layout_slots: false`. `layout_slots: true` fills `:document_title`, `:seo_description`, `:og_title`, `:og_description`, `:og_type`, and `:og_url` when those slots are empty, and returns canonical, robots, image, and Twitter tags. The default stays the full tag set from 1.14.0.
+- On Preview, `layout_slots: true` fills `:document_title` when it is empty and still returns `noindex,nofollow`.
+- Action View includes `publishable_head_tags` and `publishable_document_title`.
+
+### Upgrade notes
+- Bump to `1.15.0`. No migration. Leave the argument off and 1.14.0 output stays. Pass `layout_slots: true` from a view on Recording Studio's default layout. See UPGRADING.
+- Compare [v1.14.0...v1.15.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.14.0...v1.15.0).
+
 ## [1.14.0] - 2026-12-21
 
 ### Added

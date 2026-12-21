@@ -4,6 +4,7 @@ require_relative "../../app/helpers/recording_studio_publishable/copy_helper"
 require_relative "../../app/helpers/recording_studio_publishable/share_helper"
 require_relative "../../app/helpers/recording_studio_publishable/http_cache_helper"
 require_relative "../../app/helpers/recording_studio_publishable/seo_helper"
+require_relative "../../app/helpers/recording_studio_publishable/head_tags_helper"
 
 module RecordingStudioPublishable
   class Engine < ::Rails::Engine
@@ -16,6 +17,7 @@ module RecordingStudioPublishable
         include RecordingStudioPublishable::ShareHelper
         include RecordingStudioPublishable::HttpCacheHelper
         include RecordingStudioPublishable::SeoHelper
+        include RecordingStudioPublishable::HeadTagsHelper
       end
     end
 

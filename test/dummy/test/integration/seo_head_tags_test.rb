@@ -22,4 +22,14 @@ class SeoHeadTagsDummyTest < ActionDispatch::IntegrationTest
     assert_equal RecordingStudioPublishable::Publishable::DEFAULT_ROBOTS,
                  RecordingStudioPublishable::HeadTags::DEFAULT_ROBOTS
   end
+
+  test "action view includes publishable head helpers" do
+    assert_includes ActionView::Base.ancestors, RecordingStudioPublishable::HeadTagsHelper
+    assert_includes ActionView::Base.instance_methods, :publishable_head_tags
+    assert_includes ActionView::Base.instance_methods, :publishable_document_title
+    assert_equal "", ApplicationController.helpers.publishable_head_tags.to_s
+    assert_nil ApplicationController.helpers.publishable_document_title
+    refute_includes RecordingStudioPublishable::SeoHelper.instance_methods, :publishable_head_tags
+    refute_includes RecordingStudioPublishable::SeoHelper.instance_methods, :publishable_document_title
+  end
 end

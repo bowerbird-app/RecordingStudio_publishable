@@ -1,5 +1,27 @@
 # Upgrading
 
+## 1.15.0 — Publishable head tags on the default layout
+
+Install `recording_studio_publishable` 1.15.0. No migration.
+
+`publishable_head_tags` defaults to `layout_slots: false`. A layout that prints the return value in `<head>` stays on the 1.14.0 tag set. The helper still rejects `title:`, still uses `og:type` `"article"`, and still returns blank for an unpublished page.
+
+On Recording Studio's default layout, pass `layout_slots: true` and put the return value in `:head`:
+
+```erb
+<% content_for :head do %>
+  <%= publishable_head_tags(layout_slots: true) %>
+<% end %>
+```
+
+That fills `:document_title`, `:seo_description`, `:og_title`, `:og_description`, `:og_type`, and `:og_url` when the view has not set them. The layout writes those tags. The helper returns canonical, robots, `og:image`, `og:image:width`, `og:image:height`, and Twitter tags. A slot the view already set stays as it is. With SEO disabled for the type, `:seo_description` stays empty and canonical is omitted.
+
+On Preview, `layout_slots: true` still returns `<meta name="robots" content="noindex,nofollow">`. It fills `:document_title` when that slot is empty.
+
+`publishable_head_tags` and `publishable_document_title` are included on Action View. A host view or a mounted engine can call them without including `RecordingStudioPublishable::ApplicationHelper`.
+
+Compare [v1.14.0...v1.15.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.14.0...v1.15.0).
+
 ## 1.14.0 — SEO tags for static pages
 
 Install `recording_studio_publishable` 1.14.0. No migration.
