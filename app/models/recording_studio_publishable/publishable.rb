@@ -53,7 +53,7 @@ module RecordingStudioPublishable
     scope :draft, -> { where(status: statuses[:draft]) }
     scope :unpublished, -> { where(status: statuses[:draft]).where.not(unpublish_at: nil) }
 
-    DEFAULT_ROBOTS = "index,follow"
+    DEFAULT_ROBOTS = RecordingStudioPublishable::HeadTags::DEFAULT_ROBOTS
 
     def self.clean_slug(raw, parent_recording_id:) =
       raw.to_s.parameterize.presence || "recording-#{parent_recording_id.to_s.first(8)}"

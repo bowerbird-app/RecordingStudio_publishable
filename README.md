@@ -151,7 +151,33 @@ A request that loads several of those recordables, or their parent recordings, s
 
 `RecordingStudio::Recording.currently_published` is the same window for one recording and its kept publishable child. It does not require that recording to be the newest parent of the recordable. Chain it with other recording conditions. These scopes do not grant access. Accessible still decides who can read a root.
 
-`publishable_head_tags` emits description, canonical, robots, and social tags for live pages. It does not emit `<title>` and does not take a `title:` argument. Layouts should yield `publishable_document_title` as the single document title. On Preview it emits only `noindex,nofollow`.
+`publishable_head_tags` emits description, canonical, robots, and social tags for live pages. It does not emit `<title>` and does not take a `title:` argument. Layouts should yield `publishable_document_title` as the single document title. On Preview it emits only `noindex,nofollow`. Both helpers share one tag renderer.
+
+`seo_head_tags` is the same renderer for a static page that has no publishable record. Host views and mounted engines can call it. The engine includes it on Action View. On Recording Studio's default layout it fills `:document_title`, `:seo_description`, `:og_title`, `:og_description`, `:og_type`, and `:og_url`, then returns only the tags that layout does not already write: canonical, robots, `og:image`, Twitter tags, and optional JSON-LD. Put that return value in `content_for :head` or in `recording_studio/_default_layout_head`.
+
+```erb
+<% content_for :head do %>
+  <%= seo_head_tags(
+        title: "Help",
+        description: "Find an answer.",
+        canonical_url: "/help",
+        social_image_url: "/card.png"
+      ) %>
+<% end %>
+```
+
+A relative `canonical_url`, `public_url`, or `social_image_url` becomes absolute with `request.base_url`. `og_type` defaults to `"website"`. `robots` defaults to `index,follow`. Pass `robots: false` to omit the robots tag. `site_name` falls back to `config.site_name`. `social_image_url` falls back to `config.default_social_image`. `json_ld` accepts a Hash, an Array of Hashes, or a JSON string and is escaped so `</script>` cannot leave the tag.
+
+Pass `layout_slots: false` or `standalone: true` on a page that does not use the default layout. That return value is the full tag set, including description and Open Graph tags.
+
+```erb
+<%= seo_head_tags(
+      title: "Help",
+      description: "Find an answer.",
+      canonical_url: help_url,
+      layout_slots: false
+    ) %>
+```
 
 `publishable_document_title` uses `seo_title`, then the per-type default title, then the recordable title, then `social_title`, then "Published page".
 

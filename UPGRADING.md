@@ -1,5 +1,31 @@
 # Upgrading
 
+## 1.14.0 — SEO tags for static pages
+
+Install `recording_studio_publishable` 1.14.0. No migration.
+
+`publishable_head_tags` is unchanged. A live record still needs `@publishable` and `@publishable_recording`, still defaults `og:type` to `"article"`, and still rejects `title:`.
+
+A host page or a mounted engine screen that is not a publishable record can call `seo_head_tags`. The engine includes that helper on Action View.
+
+On Recording Studio's default layout, call it from the view and put the return value in `:head`:
+
+```erb
+<% content_for :head do %>
+  <%= seo_head_tags(
+        title: "Help",
+        description: "Find an answer.",
+        canonical_url: "/help"
+      ) %>
+<% end %>
+```
+
+That fills `:document_title`, `:seo_description`, `:og_title`, `:og_description`, `:og_type`, and `:og_url`. The layout writes those tags. The helper returns canonical, robots, image, Twitter, and optional JSON-LD. A relative URL becomes absolute with `request.base_url`. `og_type` defaults to `"website"`. `site_name` and the social image fall back to `config.site_name` and `config.default_social_image`.
+
+A layout that is not the default layout should pass `layout_slots: false` or `standalone: true` and print the full tag set in `<head>`.
+
+Compare [v1.13.0...v1.14.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.13.0...v1.14.0).
+
 ## 1.13.0 — Reload the page after a publish transition
 
 Install `recording_studio_publishable` 1.13.0. No migration.
