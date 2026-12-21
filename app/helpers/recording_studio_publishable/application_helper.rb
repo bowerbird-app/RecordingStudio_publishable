@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
+require_relative "seo_helper"
+
 module RecordingStudioPublishable
   module ApplicationHelper # rubocop:disable Metrics/ModuleLength
     include CopyHelper
     include ShareHelper
+    include SeoHelper
 
     DEFAULT_SOCIAL_IMAGE_WIDTH = 1200
     DEFAULT_SOCIAL_IMAGE_HEIGHT = 630
@@ -48,26 +51,22 @@ module RecordingStudioPublishable
       )
       site_name = metadata.site_name
 
-      tag_rows = []
-      if seo_enabled
-        tag_rows << tag.meta(name: "description", content: description) if description.present?
-        tag_rows << tag.link(rel: "canonical", href: canonical_url) if canonical_url.present?
-      end
-      tag_rows << tag.meta(name: "robots", content: robots) if robots.present?
-      tag_rows << tag.meta(property: "og:type", content: "article")
-      tag_rows << tag.meta(property: "og:site_name", content: site_name) if site_name.present?
-      tag_rows << tag.meta(property: "og:title", content: social_title)
-      tag_rows << tag.meta(property: "og:description", content: social_description) if social_description.present?
-      tag_rows << tag.meta(property: "og:url", content: public_url) if public_url.present?
-      tag_rows << tag.meta(property: "og:image", content: image_url) if image_url.present?
-      tag_rows << tag.meta(property: "og:image:width", content: image_width) if image_width.present?
-      tag_rows << tag.meta(property: "og:image:height", content: image_height) if image_height.present?
-      tag_rows << tag.meta(name: "twitter:card", content: image_url.present? ? "summary_large_image" : "summary")
-      tag_rows << tag.meta(name: "twitter:title", content: social_title)
-      tag_rows << tag.meta(name: "twitter:description", content: social_description) if social_description.present?
-      tag_rows << tag.meta(name: "twitter:image", content: image_url) if image_url.present?
-
-      safe_join(tag_rows, "\n")
+      RecordingStudioPublishable::HeadTags.render(
+        self,
+        {
+          description: seo_enabled ? description : nil,
+          canonical_url: seo_enabled ? canonical_url : nil,
+          robots: robots,
+          og_type: "article",
+          site_name: site_name,
+          og_title: social_title,
+          og_description: social_description,
+          og_url: public_url,
+          image_url: image_url,
+          image_width: image_width,
+          image_height: image_height
+        }
+      )
     end
 
     def publishable_document_title(publishable_recording: nil, publishable: nil, parent_recordable: nil, title: nil)
@@ -210,12 +209,7 @@ module RecordingStudioPublishable
     end
 
     def absolute_url_for(path)
-      return path if path.blank?
-      return path if path.to_s.match?(%r{\Ahttps?://}i)
-
-      return path unless respond_to?(:request) && request.respond_to?(:base_url) && request.base_url.present?
-
-      "#{request.base_url}#{path}"
+      RecordingStudioPublishable::HeadTags.absolute_url(self, path)
     end
 
     def seo_enabled_for_publishable?(publishable_recording:)

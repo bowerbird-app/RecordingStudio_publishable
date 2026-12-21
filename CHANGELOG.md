@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-21
+
+### Added
+- `seo_head_tags` emits SEO and social tags for a static page that has no publishable record. Host views and mounted engines can call it. The engine includes it on Action View.
+- `publishable_head_tags` and `seo_head_tags` share one tag renderer. Live records keep `og:type` `"article"`. Static pages default to `"website"`.
+- On Recording Studio's default layout, `seo_head_tags` fills `:document_title`, `:seo_description`, `:og_title`, `:og_description`, `:og_type`, and `:og_url`, and returns only the tags that layout does not already write. `layout_slots: false` or `standalone: true` returns the full tag set.
+
+### Upgrade notes
+- Bump to `1.14.0`. No migration. `publishable_head_tags` stays as it was in 1.13.0. Call `seo_head_tags` from a static page view. See UPGRADING.
+- Compare [v1.13.0...v1.14.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.13.0...v1.14.0).
+
 ## [1.13.0] - 2026-12-20
 
 ### Added
