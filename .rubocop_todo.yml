@@ -64,7 +64,7 @@ Lint/UnusedBlockArgument:
   Exclude:
     - 'test/configuration_test.rb'
 
-# Offense count: 6
+# Offense count: 7
 # Configuration parameters: AllowedMethods, AllowedPatterns, CountRepeatedAttributes, Max.
 Metrics/AbcSize:
   Exclude:
@@ -74,6 +74,7 @@ Metrics/AbcSize:
     - 'lib/recording_studio_publishable/services/**/*'
     - 'app/controllers/recording_studio_publishable/publishables_controller.rb'
     - 'app/helpers/recording_studio_publishable/application_helper.rb'
+    - 'app/helpers/recording_studio_publishable/head_tags_helper.rb'
     - 'lib/recording_studio_publishable/parent_recordable.rb'
 
 # Offense count: 3
@@ -98,7 +99,7 @@ Metrics/ClassLength:
     - 'app/controllers/recording_studio_publishable/renders_public_page.rb'
     - 'lib/recording_studio_publishable/services/publishables/update.rb'
 
-# Offense count: 5
+# Offense count: 8
 # Configuration parameters: AllowedMethods, AllowedPatterns, Max.
 Metrics/CyclomaticComplexity:
   Exclude:
@@ -106,9 +107,10 @@ Metrics/CyclomaticComplexity:
     - 'lib/recording_studio_publishable/routing.rb'
     - 'app/controllers/recording_studio_publishable/publishables_controller.rb'
     - 'app/helpers/recording_studio_publishable/application_helper.rb'
+    - 'app/helpers/recording_studio_publishable/head_tags_helper.rb'
     - 'lib/recording_studio_publishable/parent_recordable.rb'
 
-# Offense count: 7
+# Offense count: 10
 # Configuration parameters: CountComments, Max, CountAsOne, AllowedMethods, AllowedPatterns.
 Metrics/MethodLength:
   Exclude:
@@ -122,22 +124,25 @@ Metrics/MethodLength:
     - 'app/controllers/recording_studio_publishable/published_controller.rb'
     - 'app/controllers/recording_studio_publishable/renders_public_page.rb'
     - 'app/helpers/recording_studio_publishable/application_helper.rb'
+    - 'app/helpers/recording_studio_publishable/head_tags_helper.rb'
 
-# Offense count: 1
+# Offense count: 2
 # Configuration parameters: CountComments, Max, CountAsOne.
 Metrics/ModuleLength:
   Exclude:
     - 'lib/recording_studio_publishable/parent_recordable.rb'
     - 'app/controllers/recording_studio_publishable/renders_public_page.rb'
+    - 'app/helpers/recording_studio_publishable/head_tags_helper.rb'
 
-# Offense count: 2
+# Offense count: 4
 # Configuration parameters: Max, CountKeywordArgs, MaxOptionalParameters.
 Metrics/ParameterLists:
   Exclude:
     - 'app/helpers/recording_studio_publishable/application_helper.rb'
+    - 'app/helpers/recording_studio_publishable/head_tags_helper.rb'
     - 'lib/recording_studio_publishable/parent_recordable.rb'
 
-# Offense count: 4
+# Offense count: 6
 # Configuration parameters: AllowedMethods, AllowedPatterns, Max.
 Metrics/PerceivedComplexity:
   Exclude:
@@ -145,6 +150,7 @@ Metrics/PerceivedComplexity:
     - 'lib/recording_studio_publishable/routing.rb'
     - 'app/controllers/recording_studio_publishable/publishables_controller.rb'
     - 'app/helpers/recording_studio_publishable/application_helper.rb'
+    - 'app/helpers/recording_studio_publishable/head_tags_helper.rb'
 
 # Offense count: 2
 # This cop supports safe autocorrection (--autocorrect).

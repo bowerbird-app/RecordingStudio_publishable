@@ -30,6 +30,31 @@ class PublishableHeadTagsHelperTest < Minitest::Test
     include RecordingStudioPublishable::ApplicationHelper
   end
 
+  class LayoutView
+    include ActionView::Helpers::TagHelper
+    include ActionView::Helpers::OutputSafetyHelper
+    include RecordingStudioPublishable::HeadTagsHelper
+
+    attr_reader :request
+
+    def initialize
+      @request = Struct.new(:base_url).new("https://example.test")
+      @slots = {}
+    end
+
+    def content_for(slot, value = nil)
+      if value
+        @slots[slot] = value
+      else
+        @slots[slot]
+      end
+    end
+
+    def content_for?(slot)
+      @slots[slot].present?
+    end
+  end
+
   Publishable = Struct.new(:seo_title, :seo_description, :canonical_url, :social_title, :social_description, :slug,
                            :meta_robots) do
     def currently_published?
@@ -258,6 +283,173 @@ class PublishableHeadTagsHelperTest < Minitest::Test
       publishable: publishable,
       parent_recordable: parent_recordable
     )
+  end
+
+  def test_layout_slots_fill_core_slots_and_emit_each_tag_once
+    view = LayoutView.new
+    recording, publishable, parent_recordable = published_page
+    html = view.publishable_head_tags(
+      publishable_recording: recording,
+      publishable: publishable,
+      parent_recordable: parent_recordable,
+      social_image_url: "https://example.test/card.png",
+      layout_slots: true
+    )
+    page = render_core_default_layout(view, html)
+
+    assert_equal "SEO headline", view.content_for(:document_title)
+    assert_equal "Search-friendly description", view.content_for(:seo_description)
+    assert_equal "Social headline", view.content_for(:og_title)
+    assert_equal "Social description", view.content_for(:og_description)
+    assert_equal "article", view.content_for(:og_type)
+    assert_equal "https://example.test/published/123/launch-checklist", view.content_for(:og_url)
+    refute_includes html, "<title>"
+    refute_includes html, 'name="description"'
+    refute_includes html, 'property="og:title"'
+    refute_includes html, 'property="og:description"'
+    refute_includes html, 'property="og:type"'
+    refute_includes html, 'property="og:url"'
+    refute_includes html, 'property="og:site_name"'
+    assert_includes html, '<link rel="canonical" href="https://example.test/published/123/launch-checklist">'
+    assert_includes html, '<meta name="robots" content="index,follow">'
+    assert_includes html, '<meta property="og:image" content="https://example.test/card.png">'
+    assert_includes html, '<meta property="og:image:width" content="1200">'
+    assert_includes html, '<meta property="og:image:height" content="630">'
+    assert_includes html, '<meta name="twitter:title" content="Social headline">'
+    assert_equal 1, page.scan("<title>").size
+    assert_equal 1, page.scan('name="description"').size
+    assert_equal 1, page.scan('property="og:title"').size
+    assert_equal 1, page.scan('property="og:description"').size
+    assert_equal 1, page.scan('property="og:type"').size
+    assert_equal 1, page.scan('property="og:url"').size
+    assert_equal 1, page.scan('property="og:site_name"').size
+    assert_equal 1, page.scan('rel="canonical"').size
+    assert_equal 1, page.scan('property="og:image"').size
+  end
+
+  def test_layout_slots_keep_an_existing_slot
+    view = LayoutView.new
+    view.content_for(:document_title, "Already set")
+    view.content_for(:og_title, "Card title")
+    recording, publishable, parent_recordable = published_page
+
+    view.publishable_head_tags(
+      publishable_recording: recording,
+      publishable: publishable,
+      parent_recordable: parent_recordable,
+      layout_slots: true
+    )
+
+    assert_equal "Already set", view.content_for(:document_title)
+    assert_equal "Card title", view.content_for(:og_title)
+    assert_equal "Search-friendly description", view.content_for(:seo_description)
+    assert_equal "article", view.content_for(:og_type)
+  end
+
+  def test_layout_slots_skip_seo_description_and_canonical_when_seo_is_disabled
+    view = LayoutView.new
+    recording, publishable, parent_recordable = published_page
+    config = Object.new
+    config.define_singleton_method(:seo_enabled_for) { |_recordable_type| false }
+
+    html = RecordingStudioPublishable.stub(:configuration, config) do
+      view.publishable_head_tags(
+        publishable_recording: recording,
+        publishable: publishable,
+        parent_recordable: parent_recordable,
+        layout_slots: true
+      )
+    end
+
+    assert_nil view.content_for(:seo_description)
+    refute_includes html, "canonical"
+    assert_equal "SEO headline", view.content_for(:document_title)
+    assert_equal "Social headline", view.content_for(:og_title)
+    assert_equal "article", view.content_for(:og_type)
+    assert_includes html, '<meta name="robots" content="index,follow">'
+    assert_includes html, '<meta name="twitter:title" content="Social headline">'
+  end
+
+  def test_layout_slots_preview_sets_document_title_and_returns_noindex
+    view = LayoutView.new
+    recording, publishable, parent_recordable = published_page
+    publishable.define_singleton_method(:currently_published?) { false }
+    view.define_singleton_method(:publishable_preview?) { true }
+
+    html = view.publishable_head_tags(
+      publishable_recording: recording,
+      publishable: publishable,
+      parent_recordable: parent_recordable,
+      layout_slots: true
+    )
+
+    assert_equal '<meta name="robots" content="noindex,nofollow">', html
+    assert_equal "SEO headline", view.content_for(:document_title)
+    assert_nil view.content_for(:seo_description)
+    assert_nil view.content_for(:og_title)
+    assert_nil view.content_for(:og_url)
+    refute_includes html, "canonical"
+    refute_includes html, 'property="og:title"'
+
+    view.content_for(:document_title, "Kept title")
+    view.publishable_head_tags(
+      publishable_recording: recording,
+      publishable: publishable,
+      parent_recordable: parent_recordable,
+      layout_slots: true
+    )
+
+    assert_equal "Kept title", view.content_for(:document_title)
+  end
+
+  def test_layout_slots_false_leaves_slots_empty_and_emits_the_full_tag_set
+    view = LayoutView.new
+    recording, publishable, parent_recordable = published_page
+    html = view.publishable_head_tags(
+      publishable_recording: recording,
+      publishable: publishable,
+      parent_recordable: parent_recordable
+    )
+
+    assert_nil view.content_for(:document_title)
+    assert_nil view.content_for(:seo_description)
+    assert_nil view.content_for(:og_title)
+    assert_nil view.content_for(:og_description)
+    assert_nil view.content_for(:og_type)
+    assert_nil view.content_for(:og_url)
+    assert_includes html, '<meta name="description" content="Search-friendly description">'
+    assert_includes html, '<meta property="og:type" content="article">'
+    assert_includes html, '<meta property="og:title" content="Social headline">'
+    assert_includes html, '<meta property="og:description" content="Social description">'
+    assert_includes html, '<meta property="og:url" content="https://example.test/published/123/launch-checklist">'
+    assert_includes html, '<link rel="canonical" href="https://example.test/published/123/launch-checklist">'
+  end
+
+  def test_layout_slots_true_stays_blank_for_an_unpublished_page
+    view = LayoutView.new
+    recording, publishable, parent_recordable = published_page
+    publishable.define_singleton_method(:currently_published?) { false }
+
+    html = view.publishable_head_tags(
+      publishable_recording: recording,
+      publishable: publishable,
+      parent_recordable: parent_recordable,
+      layout_slots: true
+    )
+
+    assert_equal "", html.to_s
+    assert_nil view.content_for(:document_title)
+    assert_nil view.content_for(:og_title)
+  end
+
+  def test_application_helper_exposes_head_helpers_and_image_constants
+    helpers = RecordingStudioPublishable::ApplicationHelper
+
+    assert_includes helpers.instance_methods, :publishable_head_tags
+    assert_includes helpers.instance_methods, :publishable_document_title
+    assert_equal 1200, helpers::DEFAULT_SOCIAL_IMAGE_WIDTH
+    assert_equal 630, helpers::DEFAULT_SOCIAL_IMAGE_HEIGHT
+    assert_equal :social_share, helpers::DEFAULT_SOCIAL_IMAGE_VARIANT
   end
 
   def test_meta_description_prefers_the_argument_then_seo_then_the_recordable
@@ -882,6 +1074,40 @@ class PublishableHeadTagsHelperTest < Minitest::Test
       text.respond_to?(:call) ? text.call : text
     end
     [recordable, -> { calls }]
+  end
+
+  def published_page
+    parent_recordable = Struct.new(:title).new("Launch Checklist")
+    parent_recording = ParentRecording.new("Folder", parent_recordable)
+    publishable = Publishable.new(
+      "SEO headline",
+      "Search-friendly description",
+      nil,
+      "Social headline",
+      "Social description",
+      "launch-checklist"
+    )
+    [PublishableRecording.new("123", publishable, parent_recording), publishable, parent_recordable]
+  end
+
+  def render_core_default_layout(view, extra_head)
+    document_title = view.content_for(:document_title)
+    og_title = view.content_for(:og_title)
+    seo_description = view.content_for(:seo_description)
+    og_description = view.content_for(:og_description)
+    og_type = view.content_for(:og_type)
+    og_url = view.content_for(:og_url)
+
+    [
+      "<title>#{document_title}</title>",
+      extra_head.to_s,
+      seo_description.presence && %(<meta name="description" content="#{seo_description}">),
+      og_description.presence && %(<meta property="og:description" content="#{og_description}">),
+      %(<meta property="og:title" content="#{og_title}">),
+      %(<meta property="og:type" content="#{og_type}">),
+      %(<meta property="og:url" content="#{og_url}">),
+      %(<meta property="og:site_name" content="Studio">)
+    ].compact.join("\n")
   end
 
   def public_url_view(view, publishable, path)
