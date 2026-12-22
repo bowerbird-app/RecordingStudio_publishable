@@ -54,6 +54,8 @@ module RecordingStudioPublishable
       "published.current_title" => "Current title",
       "published.canonical_url" => "Canonical URL",
       "published.social_card" => "Social card",
+      "not_found.title" => "This page isn't here",
+      "not_found.description" => "The link may be old, or the page isn't live.",
       "edit_button.label" => "Edit",
       "share.label" => "Share",
       "share.modal_title" => "Share",

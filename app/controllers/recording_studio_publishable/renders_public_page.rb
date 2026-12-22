@@ -32,8 +32,44 @@ module RecordingStudioPublishable
     end
 
     def private_not_found
-      head :not_found
+      unless html_public_format?
+        head :not_found
+        RecordingStudioPublishable::HttpCache.deny!(self)
+        return
+      end
+
+      prepare_public_not_found
+      render_public_not_found
       RecordingStudioPublishable::HttpCache.deny!(self)
+    end
+
+    def prepare_public_not_found
+      assign_not_found_layout_parent
+      clear_public_not_found_assigns
+    end
+
+    def assign_not_found_layout_parent
+      return if @parent_recording.present?
+      return unless @publishable_recording
+
+      @parent_recording = @publishable_recording.parent_recording
+    end
+
+    # Keep unpublished titles, slugs, and ids out of the 404 layout and helpers.
+    def clear_public_not_found_assigns
+      @publishable = nil
+      @publishable_recording = nil
+      @parent_recordable = nil
+      @recording = nil
+      @recordable = nil
+    end
+
+    def render_public_not_found
+      prepend_view_path(Rails.root.join("app/views")) if defined?(Rails)
+      render template: "recording_studio_publishable/published/not_found",
+             layout: public_layout,
+             status: :not_found,
+             formats: [:html]
     end
 
     def assign_public_publishable(publishable_recording)

@@ -105,6 +105,9 @@ fr:
         current_title: Titre actuel
         canonical_url: URL canonique
         social_card: Carte sociale
+      not_found:
+        title: Cette page n’est pas ici
+        description: Le lien est peut-être ancien, ou la page n’est pas en ligne.
       edit_button:
         label: Modifier
       share:

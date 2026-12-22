@@ -4,6 +4,7 @@ ENV["RAILS_ENV"] = "test"
 require_relative "../test_helper"
 require_relative "../dummy/config/environment"
 require "rails/test_help"
+require "securerandom"
 
 class PublishedControllerTest < ActionDispatch::IntegrationTest
   test "publishables layout uses configured layout" do
@@ -294,6 +295,98 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
     refute page.reload.indexable?
   end
 
+  test "missing html public page renders the flatpack 404 in the public layout" do
+    get "/published/#{SecureRandom.uuid}/missing-page"
+
+    assert_public_html_not_found
+    assert_select "body[data-recording-studio-default-layout='true']"
+    assert_select ".fp-empty-state"
+    assert_select "h3", text: "This page isn't here"
+    assert_select "p", text: "The link may be old, or the page isn't live."
+  end
+
+  test "unpublished html public page renders the flatpack 404 without leaking metadata" do
+    secret_title = "zz-unpublished-title-4c1e"
+    secret_slug = "zz-unpublished-slug-4c1e"
+    secret_seo = "zz-unpublished-seo-4c1e"
+    root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Public workspace"))
+    parent_recording = RecordingStudio::Recording.create!(
+      recordable: Page.create!(title: secret_title),
+      parent_recording: root
+    )
+    publishable_recording = RecordingStudioPublishable::Services::Publishables::Update.call(
+      parent_recording: parent_recording,
+      attributes: {
+        slug: secret_slug,
+        status: "draft",
+        seo_title: secret_seo,
+        seo_description: secret_seo
+      }
+    ).value
+
+    get "/published/#{publishable_recording.id}/other-slug"
+
+    assert_public_html_not_found
+    assert_select "body[data-recording-studio-default-layout='true']"
+    assert_select ".fp-empty-state"
+    assert_select "h3", text: "This page isn't here"
+    refute_includes response.body, secret_title
+    refute_includes response.body, secret_slug
+    refute_includes response.body, secret_seo
+  end
+
+  test "missing json public page stays a bare not found" do
+    get "/published/#{SecureRandom.uuid}/missing-page.json"
+
+    assert_response :not_found
+    assert_equal "private, no-store", response.headers["Cache-Control"]
+    assert_empty response.body
+    refute_includes response.body.to_s, "fp-empty-state"
+    refute_includes response.body.to_s, "This page isn't here"
+  end
+
+  test "missing turbo stream public page stays a bare not found" do
+    get "/published/#{SecureRandom.uuid}/missing-page",
+        headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
+    assert_response :not_found
+    assert_equal "private, no-store", response.headers["Cache-Control"]
+    assert_empty response.body
+    refute_includes response.body.to_s, "fp-empty-state"
+  end
+
+  test "unpublished json public page stays a bare not found" do
+    root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Public workspace"))
+    parent_recording = RecordingStudio::Recording.create!(
+      recordable: Page.create!(title: "Hidden json page"),
+      parent_recording: root
+    )
+    publishable_recording = RecordingStudioPublishable::Services::Publishables::Update.call(
+      parent_recording: parent_recording,
+      attributes: { slug: "hidden-json-page", status: "draft" }
+    ).value
+
+    get "/published/#{publishable_recording.id}/hidden-json-page.json"
+
+    assert_response :not_found
+    assert_equal "private, no-store", response.headers["Cache-Control"]
+    assert_empty response.body
+    refute_includes response.body.to_s, "Hidden json page"
+  end
+
+  test "html 404 uses the configured public layout" do
+    original_layout = RecordingStudioPublishable.configuration.layout
+    RecordingStudioPublishable.configuration.layout = "recording_studio_publishable/application"
+
+    get "/published/#{SecureRandom.uuid}/missing-layout-page"
+
+    assert_public_html_not_found
+    assert_includes response.body, "recording_studio-publishable-layout"
+    assert_select ".fp-empty-state"
+  ensure
+    RecordingStudioPublishable.configuration.layout = original_layout
+  end
+
   test "draft public pages are not found" do
     root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Public workspace"))
     parent_recording = RecordingStudio::Recording.create!(recordable: Page.create!(title: "Draft page"),
@@ -410,6 +503,12 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
       parent_recording: parent_recording,
       attributes: { slug: slug, status: "published" }
     ).value
+  end
+
+  def assert_public_html_not_found
+    assert_response :not_found
+    assert_equal "private, no-store", response.headers["Cache-Control"]
+    assert_includes response.media_type.to_s, "html"
   end
 
   def assert_published_format_not_acceptable(accept)
