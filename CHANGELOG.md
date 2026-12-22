@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-22
+
+### Fixed
+- A missing or unpublished `/published/...` HTML request renders a FlatPack empty state inside the resolved public layout, with HTTP 404 and `Cache-Control: private, no-store`. JSON, Turbo Stream, XML, and other non-HTML requests still get a bare 404.
+
+### Upgrade notes
+- Bump to `1.15.1`. No migration. HTML visitors now see a 404 page instead of an empty body. Non-HTML 404s stay empty. The page does not print unpublished titles, slugs, or ids. See UPGRADING.
+- Compare [v1.15.0...v1.15.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.15.0...v1.15.1).
+
 ## [1.15.0] - 2026-12-21
 
 ### Added

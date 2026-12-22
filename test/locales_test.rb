@@ -158,6 +158,8 @@ class LocalesTest < Minitest::Test
           summary.slug
           published.fallback_subtitle
           published.parent_recordable
+          not_found.title
+          not_found.description
           preview.badge
           layout.title
         ].each do |key|

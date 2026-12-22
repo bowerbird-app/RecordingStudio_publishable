@@ -1,0 +1,9 @@
+<% content_for :document_title, publishable_t("not_found.title") %>
+
+<%= render FlatPack::EmptyState::Component.new(
+  title: publishable_t("not_found.title"),
+  description: publishable_t("not_found.description"),
+  icon: :"magnifying-glass",
+  size: :lg,
+  width: :md
+) %>

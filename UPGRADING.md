@@ -1,5 +1,17 @@
 # Upgrading
 
+## 1.15.1 — HTML 404 for missing public pages
+
+Install `recording_studio_publishable` 1.15.1. No migration.
+
+A missing or unpublished public HTML URL used to return `head :not_found` with an empty body. It now renders `FlatPack::EmptyState` inside the same public layout as a live page. The status stays 404. `Cache-Control` stays `private, no-store`.
+
+JSON, Turbo Stream, XML, plain text, and other non-HTML requests still get a bare 404. The 404 page does not print the unpublished title, slug, SEO fields, or recording id.
+
+Hosts that treated an empty 404 body as "no page" should key off the status code. Override `recording_studio_publishable/published/not_found` if the host wants different 404 copy. Keep that view on FlatPack components.
+
+Compare [v1.15.0...v1.15.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.15.0...v1.15.1).
+
 ## 1.15.0 — Publishable head tags on the default layout
 
 Install `recording_studio_publishable` 1.15.0. No migration.

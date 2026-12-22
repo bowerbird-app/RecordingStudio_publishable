@@ -65,6 +65,9 @@ en:
         current_title: Current title
         canonical_url: Canonical URL
         social_card: Social card
+      not_found:
+        title: This page isn't here
+        description: The link may be old, or the page isn't live.
       edit_button:
         label: Edit
       share:

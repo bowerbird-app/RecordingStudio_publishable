@@ -264,6 +264,8 @@ Per-type `public_layout` (from `Publishable.to` or `register_public_renderer`) i
 
 Public pages and preview render HTML. A request for JSON, Turbo Stream, XML, plain text, or another format with no matching template gets 406 Not Acceptable. If the type-specific HTML template is missing, the gem still falls back to `recording_studio_publishable/published/show`. A missing HTML fallback still raises.
 
+A missing or unpublished public HTML URL returns 404 and renders `FlatPack::EmptyState` inside the resolved public layout. The response stays `Cache-Control: private, no-store` and does not print unpublished titles, slugs, or ids. JSON and other non-HTML 404s stay a bare `head :not_found`. Override `recording_studio_publishable/published/not_found` to change the 404 copy. Keep that view on FlatPack components.
+
 Public pages set `content_for :document_title` to the SEO title when one is saved, and `content_for :title` to the visible heading. The dummy layout reads `:document_title` for the `<title>` element. Recording Studio's default layout uses `:title` for both, so a host that does not override that layout shows the heading in the browser tab.
 
 Publish screens set `content_for :title`, `content_for :subtitle`, and `flat_pack_page_nav` for back and close. The default layout draws one `FlatPack::PageTitle`. Do not render a second page title in the view body.
