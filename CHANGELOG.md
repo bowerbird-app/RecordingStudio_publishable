@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.16.2] - 2026-12-24
+
+### Fixed
+- After trash, purge path lookup prefers the publishable child whose `trashed_at` matches the parent. If none match, it uses the most recently trashed child (`trashed_at DESC`) instead of the newest `created_at`.
+
+### Upgrade notes
+- Bump to `1.16.2`. No migration. Hosts that already call `recording.purge_publishable_edge_cache!` after trash keep the same payload shape. When a parent has more than one trashed publishable child, `public_path` now comes from the child trashed with the parent. See UPGRADING.
+- Compare [v1.16.1...v1.16.2](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.16.1...v1.16.2).
+
 ## [1.16.1] - 2026-12-24
 
 ### Fixed

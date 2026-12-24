@@ -40,11 +40,25 @@ module RecordingStudioPublishable
       return kept if kept
       return unless defined?(RecordingStudio::Recording)
 
+      children = publishable_children_for_purge(parent)
+      matching_trashed_child(parent, children) || latest_trashed_child(children) ||
+        children.order(created_at: :desc).first
+    end
+
+    def publishable_children_for_purge(parent)
       RecordingStudio::Recording.where(parent_recording_id: parent.id)
                                 .of_type(RecordingStudioPublishable::Publishable)
                                 .includes(:recordable)
-                                .order(created_at: :desc)
-                                .first
+    end
+
+    def matching_trashed_child(parent, children)
+      return unless parent.respond_to?(:trashed_at) && parent.trashed_at.present?
+
+      children.where(trashed_at: parent.trashed_at).order(created_at: :desc).first
+    end
+
+    def latest_trashed_child(children)
+      children.where.not(trashed_at: nil).order(trashed_at: :desc, created_at: :desc).first
     end
   end
 end
