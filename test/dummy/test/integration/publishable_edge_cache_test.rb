@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "securerandom"
+require_relative "../../../support/trashable_flow"
 
 class PublishableEdgeCacheDummyTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
@@ -10,10 +11,12 @@ class PublishableEdgeCacheDummyTest < ActionDispatch::IntegrationTest
 
   setup do
     RecordingStudioCache.reset_configuration!
+    TrashableFlow.install!
   end
 
   teardown do
     RecordingStudioCache.reset_configuration!
+    TrashableFlow.restore!
   end
 
   test "public article omits csrf tags and private page keeps them" do
@@ -57,7 +60,7 @@ class PublishableEdgeCacheDummyTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "unpublish trash and slug change purge payloads carry public paths" do
+  test "unpublish and slug change purge payloads carry public paths" do
     article = publish_article("Dummy purge paths", slug: "dummy-purge-paths")
     RecordingStudioCache.configure do |config|
       config.edge_cache.enabled = true
@@ -95,13 +98,6 @@ class PublishableEdgeCacheDummyTest < ActionDispatch::IntegrationTest
 
     renamed_path = "/blogs/#{child.id}/dummy-purge-renamed"
     assert_equal [live_path, renamed_path], renamed.map { |payload| payload[:public_path] }
-
-    RecordingStudio::Recording.where(id: [parent.id, child.id]).update_all(trashed_at: Time.current)
-    parent.reload
-    trash_payload = parent.purge_publishable_edge_cache!(reason: "trash", event: "trashed")
-
-    assert_equal renamed_path, trash_payload[:public_path]
-    refute_nil trash_payload[:public_path]
   end
 
   test "preview keeps csrf tags even when edge cache is enabled" do
@@ -172,5 +168,66 @@ class PublishableEdgeCacheDummyTest < ActionDispatch::IntegrationTest
       parent_recording: parent,
       attributes: { slug: slug, status: "published" }
     ).value!
+  end
+end
+
+class PublishableEdgeCacheDummyTrashTest < ActionDispatch::IntegrationTest
+  # Cache-gem adapter dispatch waits for commit. This class stays off the test
+  # transaction so the trash purge assertion can read the adapter payload.
+  self.use_transactional_tests = false
+
+  setup do
+    RecordingStudioCache.reset_configuration!
+    TrashableFlow.install!
+  end
+
+  teardown do
+    RecordingStudioCache.reset_configuration!
+    TrashableFlow.restore!
+  end
+
+  test "trash purge adapter payload keeps the public path after recording_studio_trashable_trash!" do
+    slug = "dummy-trash-path-#{SecureRandom.hex(4)}"
+    article = publish_article("Dummy trash path", slug: slug)
+    purge_payloads = []
+    RecordingStudioCache.configure do |config|
+      config.edge_cache.enabled = true
+      config.edge_cache.purge_adapter = ->(payload) { purge_payloads << payload }
+    end
+    child = article.fetch(:publishable)
+    parent = article.fetch(:parent)
+    live_path = RecordingStudioPublishable::Routing.path_for(
+      publishable_recording: child,
+      publishable: child.recordable,
+      parent_recordable_type: "Article"
+    )
+
+    TrashableFlow.trash!(parent)
+    parent.reload
+    child.reload
+    assert parent.trashed_at.present?
+    assert_equal parent.trashed_at.to_i, child.trashed_at.to_i
+
+    parent.purge_publishable_edge_cache!(reason: "trash", event: "trashed")
+    trash_payload = purge_payloads.last
+
+    refute_nil trash_payload
+    assert_equal live_path, trash_payload[:public_path]
+    refute_nil trash_payload[:public_path]
+    assert_equal "trash", trash_payload[:reason]
+    assert_equal "trashed", trash_payload[:event]
+  end
+
+  def publish_article(title, slug:)
+    root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Dummy edge #{slug}"))
+    parent = RecordingStudio::Recording.create!(
+      recordable: Article.create!(title: title),
+      parent_recording: root
+    )
+    publishable = RecordingStudioPublishable::Services::Publishables::Update.call(
+      parent_recording: parent,
+      attributes: { slug: slug, status: "published" }
+    ).value!
+    { root: root, parent: parent, publishable: publishable }
   end
 end

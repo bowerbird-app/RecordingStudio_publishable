@@ -1,5 +1,13 @@
 # Upgrading
 
+## 1.16.2 — Trash purge prefers the child trashed with the parent
+
+Install `recording_studio_publishable` 1.16.2. No migration.
+
+After trash, `purge_publishable_edge_cache!` still rebuilds `public_path` from a trashed publishable child. If the parent has more than one trashed publishable child, the helper now prefers the child whose `trashed_at` matches the parent. If none match, it uses the most recently trashed child. Payload keys stay `{ recording_id:, public_path:, tags:, reason:, event: }`.
+
+Compare [v1.16.1...v1.16.2](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.16.1...v1.16.2).
+
 ## 1.16.1 — Purge payloads keep public paths
 
 Install `recording_studio_publishable` 1.16.1. No migration.
