@@ -1,0 +1,11 @@
+<%# Host chrome for Recording Studio 7.16.2's default layout. The engine layout
+    draws page buttons. Dummy adds the language selector, workspace switcher, and
+    Sign out on screens that still show host chrome. Fill layout slots here:
+    the layout reads those slots before it renders default_layout_head. %>
+<% content_for :head do %>
+  <%= publishable_head_tags(layout_slots: true) %>
+<% end %>
+<% unless publishable_hides_page_nav_right? %>
+  <% recording_studio_page_nav_left { dummy_language_selector } %>
+  <% recording_studio_page_nav_right { dummy_host_chrome } %>
+<% end %>

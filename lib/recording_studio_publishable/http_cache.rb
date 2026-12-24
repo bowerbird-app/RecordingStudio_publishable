@@ -41,6 +41,10 @@ module RecordingStudioPublishable
 
     def private_no_store!(response)
       response.set_header("Cache-Control", PRIVATE_CACHE_CONTROL)
+      response.delete_header("Cache-Tag") if response.respond_to?(:delete_header)
+      return unless RecordingStudioCache.configuration.edge_cache.enabled?
+
+      response.delete_header("ETag") if response.respond_to?(:delete_header)
     end
   end
 end

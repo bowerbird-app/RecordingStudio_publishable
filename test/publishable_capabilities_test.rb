@@ -109,6 +109,7 @@ class PublishableCapabilitiesTest < Minitest::Test
 
     assert_includes gemspec, 'spec.add_dependency "recording_studio", ">= 7.8", "< 8.0"'
     assert_includes gemspec, 'spec.add_dependency "recording_studio_api", ">= 1.1", "< 2.0"'
+    assert_includes gemspec, 'spec.add_dependency "recording_studio_cache", "~> 0.9"'
     assert_includes gemspec, 'spec.add_dependency "flat_pack", ">= 0.2.27"'
     assert_includes gemspec, 'spec.add_dependency "view_component", ">= 4.14", "< 5"'
     refute_includes gemspec, "recording_studio_trashable"

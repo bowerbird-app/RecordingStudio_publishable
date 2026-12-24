@@ -6,10 +6,10 @@ source "https://rubygems.org"
 gemspec
 
 # recording_studio is not published to RubyGems; resolve the gemspec pin from GitHub.
-gem "recording_studio", "~> 7.8", github: "bowerbird-app/RecordingStudio", tag: "v7.8.0"
+gem "recording_studio", "~> 7.16", github: "bowerbird-app/RecordingStudio", tag: "v7.16.2"
 
 gem "devise"
-gem "flat_pack", "~> 0.2", github: "bowerbird-app/flatpack", tag: "v0.2.27"
+gem "flat_pack", ">= 0.5.19", github: "bowerbird-app/flatpack", tag: "v0.5.19"
 gem "pg", "~> 1.1"
 gem "puma"
 gem "sprockets-rails"
@@ -22,7 +22,7 @@ gem "recording_studio_accessible", "~> 0.58", github: "bowerbird-app/RecordingSt
 gem "recording_studio_api", "~> 1.21", github: "bowerbird-app/RecordingStudio_api", tag: "v1.21.2",
                                        require: false
 gem "recording_studio_attachable", "~> 0.34", github: "bowerbird-app/RecordingStudio_attachable", tag: "v0.34.0"
-gem "recording_studio_cache", "~> 0.8", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.8.0"
+gem "recording_studio_cache", "~> 0.9", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.9.0"
 # API depends on these. They are not published to RubyGems.
 gem "recording_studio_icons", "~> 0.5", github: "bowerbird-app/RecordingStudio_icons", tag: "v0.5.0",
                                         require: false
