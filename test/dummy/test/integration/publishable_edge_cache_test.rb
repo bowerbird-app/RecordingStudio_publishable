@@ -11,12 +11,10 @@ class PublishableEdgeCacheDummyTest < ActionDispatch::IntegrationTest
 
   setup do
     RecordingStudioCache.reset_configuration!
-    TrashableFlow.install!
   end
 
   teardown do
     RecordingStudioCache.reset_configuration!
-    TrashableFlow.restore!
   end
 
   test "public article omits csrf tags and private page keeps them" do
@@ -178,12 +176,14 @@ class PublishableEdgeCacheDummyTrashTest < ActionDispatch::IntegrationTest
 
   setup do
     RecordingStudioCache.reset_configuration!
+    TrashableFlow.snapshot_committed_data!
     TrashableFlow.install!
   end
 
   teardown do
     RecordingStudioCache.reset_configuration!
     TrashableFlow.restore!
+    TrashableFlow.clear_committed_data_since_snapshot!
   end
 
   test "trash purge adapter payload keeps the public path after recording_studio_trashable_trash!" do

@@ -37,4 +37,44 @@ module TrashableFlow
     install!
     recording.recording_studio_trashable_trash!(actor: actor)
   end
+
+  # Cache-gem adapter dispatch waits for commit, so trash purge tests turn
+  # transactional fixtures off. Snapshot existing rows and delete only the
+  # rows those tests commit, so later `/` renders still see seed pages first.
+  def snapshot_committed_data!
+    connection = ActiveRecord::Base.connection
+    @committed_snapshot = {}
+    (connection.tables - %w[schema_migrations ar_internal_metadata]).each do |table|
+      primary_key = connection.primary_key(table)
+      next if primary_key.blank?
+
+      quoted_table = connection.quote_table_name(table)
+      quoted_key = connection.quote_column_name(primary_key)
+      @committed_snapshot[table] = connection.select_values("SELECT #{quoted_key} FROM #{quoted_table}")
+    end
+  end
+
+  def clear_committed_data_since_snapshot!
+    return unless instance_variable_defined?(:@committed_snapshot)
+
+    connection = ActiveRecord::Base.connection
+    connection.disable_referential_integrity do
+      @committed_snapshot.each do |table, ids|
+        delete_rows_missing_from_snapshot!(connection, table, ids)
+      end
+    end
+    remove_instance_variable(:@committed_snapshot)
+  end
+
+  def delete_rows_missing_from_snapshot!(connection, table, ids)
+    primary_key = connection.primary_key(table)
+    quoted_table = connection.quote_table_name(table)
+    quoted_key = connection.quote_column_name(primary_key)
+    if ids.empty?
+      connection.execute("DELETE FROM #{quoted_table}")
+    else
+      quoted_ids = ids.map { |id| connection.quote(id) }.join(", ")
+      connection.execute("DELETE FROM #{quoted_table} WHERE #{quoted_key} NOT IN (#{quoted_ids})")
+    end
+  end
 end

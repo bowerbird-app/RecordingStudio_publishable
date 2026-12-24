@@ -17,12 +17,10 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
   setup do
     @purge_payloads = []
     RecordingStudioCache.reset_configuration!
-    TrashableFlow.install!
   end
 
   teardown do
     RecordingStudioCache.reset_configuration!
-    TrashableFlow.restore!
     Article.class_eval do
       remove_method :publishable_edge_cache_tags if method_defined?(:publishable_edge_cache_tags)
     end
@@ -531,12 +529,14 @@ class PublishedEdgeCacheTrashPurgeTest < ActionDispatch::IntegrationTest
   setup do
     @purge_payloads = []
     RecordingStudioCache.reset_configuration!
+    TrashableFlow.snapshot_committed_data!
     TrashableFlow.install!
   end
 
   teardown do
     RecordingStudioCache.reset_configuration!
     TrashableFlow.restore!
+    TrashableFlow.clear_committed_data_since_snapshot!
   end
 
   test "trash purge payload keeps the former public path after the child is trashed" do
