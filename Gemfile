@@ -22,7 +22,7 @@ gem "recording_studio_accessible", "~> 0.58", github: "bowerbird-app/RecordingSt
 gem "recording_studio_api", "~> 1.21", github: "bowerbird-app/RecordingStudio_api", tag: "v1.21.2",
                                        require: false
 gem "recording_studio_attachable", "~> 0.34", github: "bowerbird-app/RecordingStudio_attachable", tag: "v0.34.0"
-gem "recording_studio_cache", "~> 0.8", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.8.0"
+gem "recording_studio_cache", "~> 0.9", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.9.0"
 # API depends on these. They are not published to RubyGems.
 gem "recording_studio_icons", "~> 0.5", github: "bowerbird-app/RecordingStudio_icons", tag: "v0.5.0",
                                         require: false

@@ -61,6 +61,10 @@ RecordingStudioPublishable.configure do |config|
   # The hook can read Current.actor. Use publishable_document_security_tags
   # in the public layout. A public policy strips Set-Cookie. Skip host
   # filters that change the HTML in the host's own setup.
+  # CDN headers stay off until RecordingStudioCache edge_cache.enabled is
+  # true. Then a public policy writes Cache-Control and Cache-Tag through
+  # RecordingStudioCache::EdgeCache. Purge with
+  # recording.purge_publishable_edge_cache!.
   #
   # Saved HTML is a second opt-in on that same recordable:
   # publishable_saved_html returns SavedHtmlPolicy. expires_in nil keeps

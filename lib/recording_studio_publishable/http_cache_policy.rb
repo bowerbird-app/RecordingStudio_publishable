@@ -5,15 +5,18 @@ module RecordingStudioPublishable
   # public page may be stored by a shared cache. `public` false, or a nil
   # return, keeps today's private response.
   class HttpCachePolicy
-    def initialize(public:, max_age:, stale_while_revalidate: nil, etag: nil, vary: nil)
+    def initialize(public:, max_age:, stale_while_revalidate: nil, etag: nil, vary: nil, # rubocop:disable Metrics/ParameterLists
+                   s_maxage: nil, cache_tags: nil)
       @public = public
       @max_age = max_age
       @stale_while_revalidate = stale_while_revalidate
       @etag = etag
       @vary = vary
+      @s_maxage = s_maxage
+      @cache_tags = cache_tags
     end
 
-    attr_reader :public, :max_age, :stale_while_revalidate, :etag, :vary
+    attr_reader :public, :max_age, :stale_while_revalidate, :etag, :vary, :s_maxage, :cache_tags
 
     def public?
       @public == true

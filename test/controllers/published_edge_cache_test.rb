@@ -1,0 +1,325 @@
+# frozen_string_literal: true
+
+ENV["RAILS_ENV"] = "test"
+require_relative "../test_helper"
+require_relative "../dummy/config/environment"
+require "devise/test/integration_helpers"
+require "rails/test_help"
+require "securerandom"
+
+class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+
+  TEST_PASSWORD = "PublishableEdgeCachePassword!2026"
+
+  setup do
+    @purge_payloads = []
+    RecordingStudioCache.reset_configuration!
+  end
+
+  teardown do
+    RecordingStudioCache.reset_configuration!
+    Article.class_eval do
+      remove_method :publishable_edge_cache_tags if method_defined?(:publishable_edge_cache_tags)
+    end
+  end
+
+  test "edge cache stays off and public headers keep the browser policy" do
+    article = publish_article("Edge off", slug: "edge-off")
+
+    with_forgery_protection do
+      get article_path(article)
+    end
+
+    assert_response :success
+    assert_includes cache_control, "public"
+    assert_includes cache_control, "max-age=300"
+    refute_includes cache_control, "s-maxage"
+    assert_predicate cache_tag, :blank?
+    refute_includes response.body, "csrf-token"
+  end
+
+  test "enabled edge cache writes Cache-Control and Cache-Tag on a public page" do
+    article = publish_article("Edge on", slug: "edge-on")
+    enable_edge_cache!
+
+    with_forgery_protection do
+      get article_path(article)
+    end
+
+    assert_response :success
+    assert_equal expected_edge_cache_control(max_age: 300, s_maxage: 300, stale_while_revalidate: 60),
+                 cache_control
+    assert_includes cache_tag, "rsc:root:#{article.fetch(:root).id}"
+    assert_includes cache_tag, "rsc:rec:#{article.fetch(:parent).id}"
+    refute_includes response.body, "csrf-token"
+    refute_includes response.body, "csp-nonce"
+    assert_equal "Accept-Encoding", response.headers["Vary"]
+    assert_match(/\A"[0-9a-f]{64}"\z/, etag_header)
+  end
+
+  test "policy s_maxage and cache tags reach the edge headers" do
+    article = publish_article("Tagged article", slug: "tagged-article")
+    enable_edge_cache!
+    policy = RecordingStudioPublishable::HttpCachePolicy.new(
+      public: true,
+      max_age: 30,
+      s_maxage: 90,
+      stale_while_revalidate: 15,
+      cache_tags: ["presskit"],
+      etag: "tagged"
+    )
+
+    with_article_http_cache(->(_request) { policy }) do
+      get article_path(article)
+    end
+
+    assert_response :success
+    assert_equal expected_edge_cache_control(max_age: 30, s_maxage: 90, stale_while_revalidate: 15),
+                 cache_control
+    assert_includes cache_tag, "presskit"
+    assert_includes cache_tag, "rsc:rec:#{article.fetch(:parent).id}"
+  end
+
+  test "recordable extra tags join the public Cache-Tag" do
+    article = publish_article("Recordable tags", slug: "recordable-tags")
+    enable_edge_cache!
+    Article.class_eval do
+      def publishable_edge_cache_tags
+        ["press-center"]
+      end
+    end
+
+    get article_path(article)
+
+    assert_response :success
+    assert_includes cache_tag, "press-center"
+  end
+
+  test "private signed-in preview and missing pages never get edge headers" do
+    page = publish_page("Private edge", slug: "private-edge")
+    article = publish_article("Preview edge", slug: "preview-edge")
+    enable_edge_cache!
+    policy = RecordingStudioPublishable::HttpCachePolicy.new(public: true, max_age: 30, etag: "actor")
+
+    with_forgery_protection do
+      get "/published/#{page.fetch(:publishable).id}/private-edge"
+      assert_response :success
+      assert_no_store
+      assert_predicate cache_tag, :blank?
+      assert_includes response.body, "csrf-token"
+
+      with_article_http_cache(lambda { |_request|
+        Current.actor.present? ? nil : policy
+      }) do
+        sign_in_editor
+        get article_path(article)
+        assert_response :success
+        assert_no_store
+        assert_predicate cache_tag, :blank?
+        assert_includes response.body, "csrf-token"
+      end
+
+      editor = sign_in_editor
+      access = RecordingStudioAccessible.bootstrap_owner_access!(
+        recording: article.fetch(:root),
+        actor: editor
+      )
+      access.value! if access.respond_to?(:value!)
+
+      get recording_studio_publishable.preview_recording_publishable_path(recording_id: article.fetch(:parent).id)
+      assert_response :success
+      assert_no_store
+      assert_predicate cache_tag, :blank?
+      assert_includes response.body, "csrf-token"
+    end
+
+    get "/published/#{SecureRandom.uuid}/missing-edge"
+    assert_response :not_found
+    assert_no_store
+    assert_predicate cache_tag, :blank?
+  end
+
+  test "a matching etag still returns edge headers on 304" do
+    article = publish_article("Edge 304", slug: "edge-304")
+    enable_edge_cache!
+
+    get article_path(article)
+    first_etag = etag_header
+    first_tag = cache_tag
+
+    get article_path(article), headers: { "If-None-Match" => first_etag }
+
+    assert_response :not_modified
+    assert_equal first_tag, cache_tag
+    assert_includes cache_control, "s-maxage=300"
+  end
+
+  test "purge helper resolves the parent recording public path and extra tags" do
+    article = publish_article("Purge helper", slug: "purge-helper")
+    enable_edge_cache!
+    child = article.fetch(:publishable)
+    parent = article.fetch(:parent)
+
+    payload = RecordingStudioPublishable.purge_edge_cache!(
+      recording: child,
+      tags: ["presskit"],
+      reason: "manual",
+      event: "revised"
+    )
+
+    assert_equal parent.id.to_s, payload[:recording_id]
+    assert_equal parent.publishable_public_path, payload[:public_path]
+    assert_includes payload[:tags], "presskit"
+    assert_includes payload[:tags], "rsc:rec:#{parent.id}"
+    assert_includes payload[:tags], "rsc:root:#{article.fetch(:root).id}"
+    assert_equal "manual", payload[:reason]
+    assert_equal "revised", payload[:event]
+  end
+
+  test "recording helper purges through the same path" do
+    article = publish_article("Recording purge", slug: "recording-purge")
+    enable_edge_cache!
+
+    payload = article.fetch(:parent).purge_publishable_edge_cache!(reason: "revise", event: "revised")
+
+    assert_equal article.fetch(:parent).id.to_s, payload[:recording_id]
+    assert_equal "revise", payload[:reason]
+  end
+
+  test "disabled edge cache leaves purge as a no-op" do
+    article = publish_article("Purge off", slug: "purge-off")
+
+    result = RecordingStudioPublishable.purge_edge_cache!(recording: article.fetch(:parent), reason: "manual")
+
+    assert_nil result
+    assert_empty @purge_payloads
+  end
+
+  test "unpublish asks the purge helper to drop the parent recording" do
+    article = publish_article("Lifecycle purge", slug: "lifecycle-purge")
+    enable_edge_cache!
+    purged = []
+
+    RecordingStudioPublishable::EdgeCache.stub(:purge, ->(**kwargs) { purged << kwargs }) do
+      RecordingStudioPublishable::Services::Publishables::Transition.call(
+        parent_recording: article.fetch(:parent),
+        transition: "unpublish"
+      ).value!
+    end
+
+    assert_equal 1, purged.size
+    assert_equal article.fetch(:parent).id, purged.first[:recording].id
+    assert_equal "unpublished", purged.first[:reason]
+    assert_equal "unpublished.recording_studio_publishable", purged.first[:event]
+  end
+
+  test "missing recording id raises instead of purging nothing" do
+    enable_edge_cache!
+
+    error = assert_raises(ArgumentError) do
+      RecordingStudioPublishable.purge_edge_cache!(recording_id: SecureRandom.uuid)
+    end
+    assert_match(/could not find recording/, error.message)
+  end
+
+  private
+
+  def enable_edge_cache!
+    payloads = @purge_payloads
+    RecordingStudioCache.configure do |config|
+      config.edge_cache.enabled = true
+      config.edge_cache.purge_adapter = ->(payload) { payloads << payload }
+    end
+  end
+
+  def expected_edge_cache_control(max_age:, s_maxage:, stale_while_revalidate:)
+    RecordingStudioCache::EdgeCache.cache_control(
+      max_age: max_age,
+      s_maxage: s_maxage,
+      stale_while_revalidate: stale_while_revalidate,
+      public: true
+    )
+  end
+
+  def publish_page(title, slug:)
+    root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Edge workspace #{slug}"))
+    parent = RecordingStudio::Recording.create!(
+      recordable: Page.create!(title: title),
+      parent_recording: root
+    )
+    publishable = publish(parent, slug: slug)
+    { root: root, parent: parent, publishable: publishable }
+  end
+
+  def publish_article(title, slug:)
+    root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Edge workspace #{slug}"))
+    parent = RecordingStudio::Recording.create!(
+      recordable: Article.create!(title: title),
+      parent_recording: root
+    )
+    publishable = publish(parent, slug: slug)
+    { root: root, parent: parent, publishable: publishable }
+  end
+
+  def publish(parent, slug:)
+    RecordingStudioPublishable::Services::Publishables::Update.call(
+      parent_recording: parent,
+      attributes: { slug: slug, status: "published" }
+    ).value!
+  end
+
+  def article_path(article)
+    "/blogs/#{article.fetch(:publishable).id}/#{article.fetch(:publishable).recordable.slug}"
+  end
+
+  def with_article_http_cache(implementation)
+    Article.class_eval do
+      alias_method :publishable_http_cache_original, :publishable_http_cache
+      define_method(:publishable_http_cache, &implementation)
+    end
+    yield
+  ensure
+    Article.class_eval do
+      alias_method :publishable_http_cache, :publishable_http_cache_original
+      remove_method :publishable_http_cache_original
+    end
+  end
+
+  def cache_control
+    response.headers["Cache-Control"].to_s
+  end
+
+  def cache_tag
+    response.headers["Cache-Tag"].to_s
+  end
+
+  def etag_header
+    response.headers["ETag"].to_s
+  end
+
+  def assert_no_store
+    assert_includes cache_control, "private"
+    assert_includes cache_control, "no-store"
+    refute_includes cache_control, "public"
+  end
+
+  def with_forgery_protection
+    previous = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
+    yield
+  ensure
+    ActionController::Base.allow_forgery_protection = previous
+  end
+
+  def sign_in_editor
+    email = "publishable-edge-#{SecureRandom.hex(4)}@example.com"
+    user = User.create!(
+      email: email,
+      password: TEST_PASSWORD,
+      password_confirmation: TEST_PASSWORD
+    )
+    sign_in user
+    user
+  end
+end

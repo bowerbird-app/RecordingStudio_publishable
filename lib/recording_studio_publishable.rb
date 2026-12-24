@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "recording_studio"
+require "recording_studio_cache"
 require "recording_studio_publishable/version"
 require "recording_studio_publishable/copy"
 require "recording_studio_publishable/publish_jobs"
@@ -21,6 +22,7 @@ require "recording_studio_publishable/share_preview"
 require "recording_studio_publishable/share_sheet"
 require "recording_studio_publishable/http_cache_policy"
 require "recording_studio_publishable/http_cache"
+require "recording_studio_publishable/edge_cache"
 require "recording_studio_publishable/saved_html_policy"
 require "recording_studio_publishable/saved_html"
 require "recording_studio_publishable/saved_html_rebuild_job"
@@ -77,6 +79,10 @@ module RecordingStudioPublishable
       return unless parent
 
       SavedHtmlRebuildJob.perform_later(parent.id.to_s)
+    end
+
+    def purge_edge_cache!(...)
+      EdgeCache.purge(...)
     end
   end
 end

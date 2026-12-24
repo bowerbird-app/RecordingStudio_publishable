@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-24
+
+### Added
+- `HttpCachePolicy` accepts `s_maxage:` and `cache_tags:` for a CDN. Browser `Cache-Control` stays the same while `RecordingStudioCache.configuration.edge_cache.enabled` is false.
+- When edge cache is enabled, a public live show writes `Cache-Control` and `Cache-Tag` from `RecordingStudioCache::EdgeCache`. Private, preview, signed-in, and error responses stay `private, no-store` and do not get those headers.
+- `RecordingStudioPublishable.purge_edge_cache!` and `recording.purge_publishable_edge_cache!` resolve the parent recording, public path, and extra tags, then call `RecordingStudioCache::EdgeCache.purge`. Publish, unpublish, and revise already call that helper.
+- A recordable can add purge tags with `publishable_edge_cache_tags`.
+- The gem depends on `recording_studio_cache` `~> 0.9`. Development and dummy Gemfiles pin tag `v0.9.0`.
+
+### Upgrade notes
+- Bump to `1.16.0`. No migration. Leave `edge_cache.enabled` false and public pages stay as they were in 1.15.1. Turn it on, set a purge adapter, and keep `publishable_document_security_tags` in the public layout. Recording Studio 7.16.2's default layout already calls that helper when it is defined. See UPGRADING.
+- Compare [v1.15.1...v1.16.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.15.1...v1.16.0).
+
 ## [1.15.1] - 2026-12-22
 
 ### Fixed

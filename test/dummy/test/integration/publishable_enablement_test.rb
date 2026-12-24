@@ -191,7 +191,7 @@ class PublishableDummyEnablementTest < ActionDispatch::IntegrationTest
     assert_includes gemfile,
                     'gem "recording_studio_attachable", "~> 0.34", github: "bowerbird-app/RecordingStudio_attachable", tag: "v0.34.0"'
     assert_includes gemfile,
-                    'gem "recording_studio_cache", "~> 0.8", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.8.0"'
+                    'gem "recording_studio_cache", "~> 0.9", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.9.0"'
     assert_includes gemfile,
                     'gem "flat_pack", "~> 0.2", github: "bowerbird-app/flatpack", tag: "v0.2.27"'
     assert_includes gemfile,
@@ -271,7 +271,7 @@ class PublishableDummyEnablementTest < ActionDispatch::IntegrationTest
       gem "recording_studio_attachable", "~> 0.34", github: "bowerbird-app/RecordingStudio_attachable", tag: "v0.34.0"
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio_cache", "~> 0.8", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.8.0"
+      gem "recording_studio_cache", "~> 0.9", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.9.0"
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
       gem "recording_studio_metrics", "~> 0.10", github: "bowerbird-app/RecordingStudio_metrics",

@@ -109,5 +109,15 @@ module RecordingStudioPublishable
     def rebuild_publishable_saved_html!
       RecordingStudioPublishable.rebuild_saved_html!(self)
     end
+
+    def purge_publishable_edge_cache!(reason: nil, event: nil, tags: nil, public_path: nil)
+      RecordingStudioPublishable.purge_edge_cache!(
+        recording: self,
+        reason: reason,
+        event: event,
+        tags: tags,
+        public_path: public_path
+      )
+    end
   end
 end

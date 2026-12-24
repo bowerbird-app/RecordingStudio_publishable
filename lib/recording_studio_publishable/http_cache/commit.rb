@@ -35,12 +35,24 @@ module RecordingStudioPublishable
         headers["Cache-Control"] = decision[:cache_control]
         headers["Vary"] = decision[:vary]
         headers["ETag"] = decision[:etag]
+        write_cache_tag(headers, decision[:cache_tag])
       end
 
       def private_headers(headers)
         headers["Cache-Control"] = PRIVATE_CACHE_CONTROL
         headers.delete("ETag")
         headers.delete("etag")
+        headers.delete("Cache-Tag")
+        headers.delete("cache-tag")
+      end
+
+      def write_cache_tag(headers, cache_tag)
+        if cache_tag.present?
+          headers["Cache-Tag"] = cache_tag
+        else
+          headers.delete("Cache-Tag")
+          headers.delete("cache-tag")
+        end
       end
 
       def strip_nonce_csp(headers, decision)
