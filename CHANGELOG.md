@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.16.1] - 2026-12-24
+
+### Fixed
+- Edge-cache purge payloads keep the public URL path after unpublish and trash. `published_url` is empty once a page is offline, so the helper now rebuilds `/published/<uuid>/<slug>` (or the type's public path template) with `Routing.path_for`, including when Trashable has already trashed the publishable child with its parent.
+- A live slug change purges both public paths. `RecordingStudioCache::EdgeCache.purge` 0.9.0 accepts one `public_path` string, so Publishable calls it twice: first with the former path from `previous_state.slug`, then with the new path. Each adapter payload stays `{ recording_id:, public_path:, tags:, reason:, event: }`.
+- Lifecycle `previous_state` and `current_state` now include `slug` so a host can rebuild those paths.
+
+### Upgrade notes
+- Bump to `1.16.1`. No migration. Host purge adapters still read `public_path` as one path string. A slug change now delivers two purge payloads. After unpublish or trash, `public_path` is the former public path instead of `nil`. See UPGRADING.
+- Compare [v1.16.0...v1.16.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.16.0...v1.16.1).
+
 ## [1.16.0] - 2026-12-24
 
 ### Added

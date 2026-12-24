@@ -31,7 +31,8 @@ module RecordingStudioPublishable
       :scheduled,
       :publish_at,
       :unpublish_at,
-      :fingerprint
+      :fingerprint,
+      :slug
     ) do
       def to_payload
         {
@@ -39,7 +40,8 @@ module RecordingStudioPublishable
           currently_published: currently_published,
           scheduled: scheduled,
           publish_at: publish_at,
-          unpublish_at: unpublish_at
+          unpublish_at: unpublish_at,
+          slug: slug
         }
       end
     end
@@ -79,7 +81,8 @@ module RecordingStudioPublishable
         scheduled: publishable.scheduled_for_future?,
         publish_at: publishable.publish_at,
         unpublish_at: publishable.unpublish_at,
-        fingerprint: fingerprint_for(publishable)
+        fingerprint: fingerprint_for(publishable),
+        slug: publishable.slug
       )
     end
 
@@ -123,7 +126,7 @@ module RecordingStudioPublishable
     end
 
     def empty_snapshot
-      Snapshot.new(nil, nil, nil, false, false, nil, nil, nil)
+      Snapshot.new(nil, nil, nil, false, false, nil, nil, nil, nil)
     end
 
     def event_for(previous, current)
@@ -195,7 +198,8 @@ module RecordingStudioPublishable
           scheduled: true,
           publish_at: current.publish_at,
           unpublish_at: current.unpublish_at,
-          fingerprint: current.fingerprint
+          fingerprint: current.fingerprint,
+          slug: current.slug
         )
         [previous, :published]
       when "unpublish"

@@ -170,7 +170,7 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
     )
 
     assert_equal parent.id.to_s, payload[:recording_id]
-    assert_equal parent.publishable_public_path, payload[:public_path]
+    assert_equal expected_public_path(article), payload[:public_path]
     assert_includes payload[:tags], "presskit"
     assert_includes payload[:tags], "rsc:rec:#{parent.id}"
     assert_includes payload[:tags], "rsc:root:#{article.fetch(:root).id}"
@@ -223,6 +223,69 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
     end
 
     assert_lifecycle_purge(purged, article, reason: "unpublished", event: "unpublished.recording_studio_publishable")
+  end
+
+  test "unpublish purge payload keeps the former public path" do
+    article = publish_article("Unpublish path", slug: "unpublish-path")
+    enable_edge_cache!
+    former_path = expected_public_path(article)
+
+    payloads = capture_cache_purges do
+      unpublish_parent(article.fetch(:parent))
+    end
+
+    assert_equal 1, payloads.size
+    assert_equal former_path, payloads.first[:public_path]
+    refute_nil payloads.first[:public_path]
+    assert_equal "unpublished", payloads.first[:reason]
+    assert_equal "unpublished.recording_studio_publishable", payloads.first[:event]
+    assert_equal article.fetch(:parent).id.to_s, payloads.first[:recording_id]
+    assert_nil article.fetch(:parent).reload.publishable_public_path
+  end
+
+  test "trash purge payload keeps the former public path after the child is trashed" do
+    article = publish_article("Trash path", slug: "trash-path")
+    enable_edge_cache!
+    former_path = expected_public_path(article)
+    parent = article.fetch(:parent)
+    child = article.fetch(:publishable)
+
+    trash_recordings!(parent, child)
+    parent.reload
+
+    assert_nil parent.publishable_public_path
+    assert_nil parent.publishable_child_recording
+
+    payload = parent.purge_publishable_edge_cache!(reason: "trash", event: "trashed")
+
+    assert_equal former_path, payload[:public_path]
+    refute_nil payload[:public_path]
+    assert_equal "trash", payload[:reason]
+    assert_equal "trashed", payload[:event]
+    assert_equal parent.id.to_s, payload[:recording_id]
+    assert payload.key?(:tags)
+  end
+
+  test "slug change purges the old public path and the new public path" do
+    article = publish_article("Slug path", slug: "old-slug-path")
+    enable_edge_cache!
+    old_path = expected_public_path(article)
+    new_path = "/blogs/#{article.fetch(:publishable).id}/new-slug-path"
+    payloads = capture_cache_purges do
+      RecordingStudioPublishable::Services::Publishables::Update.call(
+        parent_recording: article.fetch(:parent),
+        attributes: { slug: "new-slug-path", status: "published" }
+      ).value!
+    end
+
+    assert_equal([old_path, new_path], payloads.map { |payload| payload[:public_path] })
+    payloads.each do |payload|
+      assert_equal "revised", payload[:reason]
+      assert_equal "revised.recording_studio_publishable", payload[:event]
+      assert_equal article.fetch(:parent).id.to_s, payload[:recording_id]
+      refute payload.key?(:previous_public_path)
+      refute payload.key?(:public_paths)
+    end
   end
 
   test "revise asks the purge helper to drop the parent recording" do
@@ -387,6 +450,15 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
     purged
   end
 
+  def capture_cache_purges(&)
+    payloads = []
+    RecordingStudioCache::EdgeCache.stub(:purge, lambda { |**kwargs|
+      payloads << kwargs
+      kwargs
+    }, &)
+    payloads
+  end
+
   def assert_lifecycle_purge(purged, article, reason:, event:)
     assert_equal 1, purged.size
     assert_equal article.fetch(:parent).id, purged.first[:recording].id
@@ -402,7 +474,27 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
   end
 
   def article_path(article)
-    "/blogs/#{article.fetch(:publishable).id}/#{article.fetch(:publishable).recordable.slug}"
+    expected_public_path(article)
+  end
+
+  def expected_public_path(article)
+    RecordingStudioPublishable::Routing.path_for(
+      publishable_recording: article.fetch(:publishable),
+      publishable: article.fetch(:publishable).recordable,
+      parent_recordable_type: "Article"
+    )
+  end
+
+  def unpublish_parent(parent)
+    RecordingStudioPublishable::Services::Publishables::Transition.call(
+      parent_recording: parent,
+      transition: "unpublish"
+    ).value!
+  end
+
+  def trash_recordings!(*recordings)
+    ids = recordings.map(&:id)
+    RecordingStudio::Recording.where(id: ids).update_all(trashed_at: Time.current)
   end
 
   def with_article_http_cache(implementation)

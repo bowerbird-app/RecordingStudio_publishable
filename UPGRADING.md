@@ -1,5 +1,23 @@
 # Upgrading
 
+## 1.16.1 — Purge payloads keep public paths
+
+Install `recording_studio_publishable` 1.16.1. No migration.
+
+Unpublish and trash used to hand the purge adapter `public_path: nil`, because `published_url` is empty once the page is offline. The helper now rebuilds the former public path with `RecordingStudioPublishable::Routing.path_for`. That lookup still finds the publishable child after Trashable trashes it with its parent.
+
+A live slug change now purges both URLs. `RecordingStudioCache::EdgeCache.purge` 0.9.0 forwards one `public_path` string and does not pass extra keys through to the adapter. Publishable therefore calls purge twice. Each adapter payload is still:
+
+```ruby
+{ recording_id: "...", public_path: "/blogs/<uuid>/<slug>", tags: [...], reason: "revised", event: "revised.recording_studio_publishable" }
+```
+
+The first payload carries the former path from `previous_state.slug`. The second carries the new path. Lifecycle `previous_state` and `current_state` now include `slug`.
+
+Hosts that purge by URL (`files:` mode) should read `public_path` on every payload. Tag-only adapters can ignore the extra call.
+
+Compare [v1.16.0...v1.16.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.16.0...v1.16.1).
+
 ## 1.16.0 — Edge cache policy and purge helpers
 
 Install `recording_studio_publishable` 1.16.0. No migration. The gem now depends on `recording_studio_cache` `~> 0.9`.
@@ -26,7 +44,7 @@ recording.purge_publishable_edge_cache!(reason: "revise", event: "revised")
 RecordingStudioPublishable.purge_edge_cache!(recording: recording, tags: ["presskit"])
 ```
 
-Publishable's subscriber only listens to Publishable's own lifecycle events: `published`, `unpublished`, and `revised`. Those already call the helper, including when `WindowTransitionJob` makes a scheduled publish or unpublish take effect. Trashing or restoring a published parent, and revising parent body content, do not emit those events and do not auto-purge. Call `recording.purge_publishable_edge_cache!` after those changes. A recordable can add tags with `publishable_edge_cache_tags`. Downstream gems should call the helper instead of formatting `Cache-Tag` themselves.
+Publishable's subscriber only listens to Publishable's own lifecycle events: `published`, `unpublished`, and `revised`. Those already call the helper, including when `WindowTransitionJob` makes a scheduled publish or unpublish take effect. From 1.16.1, unpublish payloads keep the former `public_path`, and a slug change purges the old path and the new path. Trashing or restoring a published parent, and revising parent body content, do not emit those events and do not auto-purge. Call `recording.purge_publishable_edge_cache!` after those changes. After trash, that helper still fills `public_path` from the trashed publishable child. A recordable can add tags with `publishable_edge_cache_tags`. Downstream gems should call the helper instead of formatting `Cache-Tag` themselves.
 
 Compare [v1.15.1...v1.16.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.15.1...v1.16.0).
 

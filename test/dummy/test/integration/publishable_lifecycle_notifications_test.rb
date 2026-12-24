@@ -65,6 +65,7 @@ class PublishableLifecycleNotificationsTest < ActiveSupport::TestCase
       refute payload.dig(:previous_state, :currently_published)
       assert payload.dig(:current_state, :currently_published)
       assert_equal "published", payload.dig(:current_state, :status)
+      assert_equal publishable.slug, payload.dig(:current_state, :slug)
       assert_in_delta Time.current.to_i, payload[:occurred_at].to_i, 1
     end
   end
@@ -86,13 +87,15 @@ class PublishableLifecycleNotificationsTest < ActiveSupport::TestCase
     publish(transition: "publish")
     @captured.clear
 
-    result = update_publishable(slug: "launch-kit", seo_title: "Launch kit SEO")
+    result = update_publishable(slug: "launch-kit-revised", seo_title: "Launch kit SEO")
 
     assert result.success?
     assert_equal 1, @captured[:revised].size
     assert_empty @captured[:published]
     assert_empty @captured[:unpublished]
     assert @captured[:revised].first.dig(:current_state, :currently_published)
+    assert_equal "launch-kit", @captured[:revised].first.dig(:previous_state, :slug)
+    assert_equal "launch-kit-revised", @captured[:revised].first.dig(:current_state, :slug)
     refute_equal(
       @captured[:revised].first[:previous_publishable_id],
       @captured[:revised].first[:publishable_id]
