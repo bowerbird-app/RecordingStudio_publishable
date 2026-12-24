@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
+require "recording_studio_publishable/edge_cache_paths"
+
 module RecordingStudioPublishable
-  # Publishable policy around RecordingStudioCache::EdgeCache. Header
-  # formatting and post-commit purge dispatch stay in the cache gem.
   module EdgeCache
     PUBLISHABLE_TYPE = "RecordingStudioPublishable::Publishable"
 
@@ -30,10 +30,11 @@ module RecordingStudioPublishable
       )
     end
 
-    def purge(reason: nil, event: nil, **context)
+    def purge(reason: nil, event: nil, previous_public_path: nil, previous_slug: nil, **context)
       return unless dispatch?
 
-      RecordingStudioCache::EdgeCache.purge(**resolve(**context), reason: reason, event: event)
+      resolved = resolve(**context)
+      dispatch_paths(resolved, previous_public_path, previous_slug, reason, event)
     end
 
     def subscribe_lifecycle!
@@ -42,11 +43,7 @@ module RecordingStudioPublishable
       @lifecycle_subscribed = true
       LifecycleNotifications::EVENTS.each do |name, event_name|
         ActiveSupport::Notifications.subscribe(event_name) do |*args|
-          next unless dispatch?
-
-          payload = ActiveSupport::Notifications::Event.new(*args).payload
-          recording = RecordingStudio::Recording.find_by(id: payload[:recording_id])
-          purge(recording: recording, reason: name.to_s, event: event_name) if recording
+          purge_lifecycle_event(name, event_name, args)
         end
       end
     end
@@ -60,7 +57,7 @@ module RecordingStudioPublishable
         recording: tagged,
         recording_id: tagged&.id || recording_id,
         root_id: root_id.presence || tagged&.root_recording_id,
-        public_path: public_path.presence || public_path_for(parent),
+        public_path: public_path.presence || EdgeCachePaths.public_path_for(parent),
         tags: merge_tags(tags, recordable_tags(parent))
       }
     end
@@ -80,12 +77,6 @@ module RecordingStudioPublishable
       recording.respond_to?(:recordable_type) && recording.recordable_type.to_s == PUBLISHABLE_TYPE
     end
 
-    def public_path_for(parent)
-      return unless parent.respond_to?(:publishable_public_path)
-
-      parent.publishable_public_path
-    end
-
     def recordable_tags(parent)
       recordable = parent.recordable if parent.respond_to?(:recordable)
       return unless recordable.respond_to?(:publishable_edge_cache_tags)
@@ -98,13 +89,46 @@ module RecordingStudioPublishable
     end
 
     def find_recording!(recording_id)
-      return if recording_id.blank?
-      return unless defined?(RecordingStudio::Recording)
-
-      recording = RecordingStudio::Recording.find_by(id: recording_id)
+      recording = find_recording(recording_id)
+      return recording if recording_id.blank?
       raise ArgumentError, "publishable edge purge could not find recording #{recording_id.inspect}" if recording.nil?
 
       recording
+    end
+
+    def find_recording(recording_id)
+      return if recording_id.blank?
+      return unless defined?(RecordingStudio::Recording)
+
+      RecordingStudio::Recording.find_by(id: recording_id)
+    end
+
+    def dispatch_paths(resolved, previous_public_path, previous_slug, reason, event)
+      paths = EdgeCachePaths.purge_paths(resolved, previous_public_path, previous_slug)
+      paths.map { |path| purge_one(resolved, path, reason, event) }.last
+    end
+
+    def purge_one(resolved, path, reason, event)
+      RecordingStudioCache::EdgeCache.purge(
+        recording: resolved[:recording], recording_id: resolved[:recording_id],
+        root_id: resolved[:root_id], public_path: path, tags: resolved[:tags],
+        reason: reason, event: event
+      )
+    end
+
+    def purge_lifecycle_event(name, event_name, args)
+      return unless dispatch?
+
+      payload = ActiveSupport::Notifications::Event.new(*args).payload
+      recording = find_recording(payload[:recording_id])
+      return unless recording
+
+      purge(
+        recording: recording,
+        reason: name.to_s,
+        event: event_name,
+        previous_slug: payload.dig(:previous_state, :slug)
+      )
     end
   end
 end

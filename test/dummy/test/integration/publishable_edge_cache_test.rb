@@ -57,6 +57,53 @@ class PublishableEdgeCacheDummyTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "unpublish trash and slug change purge payloads carry public paths" do
+    article = publish_article("Dummy purge paths", slug: "dummy-purge-paths")
+    RecordingStudioCache.configure do |config|
+      config.edge_cache.enabled = true
+      config.edge_cache.purge_adapter = ->(_payload) {}
+    end
+    child = article.fetch(:publishable)
+    parent = article.fetch(:parent)
+    live_path = RecordingStudioPublishable::Routing.path_for(
+      publishable_recording: child,
+      publishable: child.recordable,
+      parent_recordable_type: "Article"
+    )
+
+    unpublished = capture_cache_purges do
+      RecordingStudioPublishable::Services::Publishables::Transition.call(
+        parent_recording: parent,
+        transition: "unpublish"
+      ).value!
+    end
+
+    assert_equal live_path, unpublished.last[:public_path]
+    refute_nil unpublished.last[:public_path]
+
+    RecordingStudioPublishable::Services::Publishables::Transition.call(
+      parent_recording: parent,
+      transition: "publish"
+    ).value!
+
+    renamed = capture_cache_purges do
+      RecordingStudioPublishable::Services::Publishables::Update.call(
+        parent_recording: parent,
+        attributes: { slug: "dummy-purge-renamed", status: "published" }
+      ).value!
+    end
+
+    renamed_path = "/blogs/#{child.id}/dummy-purge-renamed"
+    assert_equal [live_path, renamed_path], renamed.map { |payload| payload[:public_path] }
+
+    RecordingStudio::Recording.where(id: [parent.id, child.id]).update_all(trashed_at: Time.current)
+    parent.reload
+    trash_payload = parent.purge_publishable_edge_cache!(reason: "trash", event: "trashed")
+
+    assert_equal renamed_path, trash_payload[:public_path]
+    refute_nil trash_payload[:public_path]
+  end
+
   test "preview keeps csrf tags even when edge cache is enabled" do
     article = publish_article("Dummy edge preview", slug: "dummy-edge-preview")
     RecordingStudioCache.configure do |config|
@@ -79,6 +126,15 @@ class PublishableEdgeCacheDummyTest < ActionDispatch::IntegrationTest
       assert_equal "private, no-store", response.headers["Cache-Control"]
       assert_predicate response.headers["Cache-Tag"].to_s, :blank?
     end
+  end
+
+  def capture_cache_purges(&)
+    payloads = []
+    RecordingStudioCache::EdgeCache.stub(:purge, lambda { |**kwargs|
+      payloads << kwargs
+      kwargs
+    }, &)
+    payloads
   end
 
   def with_forgery_protection

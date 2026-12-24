@@ -81,7 +81,7 @@ class LifecycleNotificationsTest < Minitest::Test
 
   def snapshot(currently_published:, fingerprint:)
     Snapshot.new(
-      nil, nil, currently_published ? "published" : "draft", currently_published, false, nil, nil, fingerprint
+      nil, nil, currently_published ? "published" : "draft", currently_published, false, nil, nil, fingerprint, nil
     )
   end
 end
