@@ -148,8 +148,8 @@ class RecordingStudioPublishableTest < Minitest::Test
   def test_dummy_home_page_uses_default_layout_table
     view_path = File.expand_path("dummy/app/views/home/index.html.erb", __dir__)
     view_source = File.read(view_path)
-    layout_source = File.read(
-      File.expand_path("dummy/app/views/layouts/recording_studio/default_layout.html.erb", __dir__)
+    layout_before = File.read(
+      File.expand_path("dummy/app/views/recording_studio/_default_layout_before.html.erb", __dir__)
     )
     devise_layout = File.read(
       File.expand_path("dummy/app/views/layouts/application.html.erb", __dir__)
@@ -164,9 +164,11 @@ class RecordingStudioPublishableTest < Minitest::Test
     assert_includes view_source, 'icon: "plus"'
     refute_includes view_source, "Add page"
     refute_includes view_source, "Dummy publishables"
-    assert_includes layout_source, "dummy_document_attributes"
-    assert_includes layout_source, "dummy_language_selector"
-    assert_includes layout_source, 'stylesheet_link_tag "flat_pack/application"'
+    refute File.exist?(
+      File.expand_path("dummy/app/views/layouts/recording_studio/default_layout.html.erb", __dir__)
+    )
+    assert_includes layout_before, "dummy_language_selector"
+    assert_includes layout_before, "dummy_host_chrome"
     assert_includes devise_layout, "dummy_document_attributes"
   end
 

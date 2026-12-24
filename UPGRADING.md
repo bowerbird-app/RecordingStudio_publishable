@@ -17,7 +17,7 @@ end
 
 `HttpCachePolicy` accepts `s_maxage:` and `cache_tags:`. Leave them nil to use the cache gem defaults (`s_maxage` 300) and the recording tags. A public live show then gets `Cache-Control` and `Cache-Tag` from `RecordingStudioCache::EdgeCache`. Preview, a missing page, a private policy, and a signed-in viewer whose hook returns nil stay `private, no-store` with no `Cache-Tag`.
 
-The public layout still has to omit per-request CSRF and CSP tags on that shared page. Call `publishable_document_security_tags`. Recording Studio 7.16.2's default layout does that when the helper is defined. A copied layout should do the same.
+Edge caching requires Recording Studio `>= 7.16.2`, or a host layout that calls `publishable_document_security_tags`. Core's default layout then omits per-request CSRF and CSP meta tags on a public cached response. A copied layout should call the same helper.
 
 Purge a page through the publishable helper so the parent recording, public path, and extra tags stay consistent:
 
@@ -26,7 +26,7 @@ recording.purge_publishable_edge_cache!(reason: "revise", event: "revised")
 RecordingStudioPublishable.purge_edge_cache!(recording: recording, tags: ["presskit"])
 ```
 
-Publish, unpublish, and revise already call that helper. A recordable can add tags with `publishable_edge_cache_tags`. Downstream gems should call the helper instead of formatting `Cache-Tag` themselves.
+Publishable's subscriber only listens to Publishable's own lifecycle events: `published`, `unpublished`, and `revised`. Those already call the helper, including when `WindowTransitionJob` makes a scheduled publish or unpublish take effect. Trashing or restoring a published parent, and revising parent body content, do not emit those events and do not auto-purge. Call `recording.purge_publishable_edge_cache!` after those changes. A recordable can add tags with `publishable_edge_cache_tags`. Downstream gems should call the helper instead of formatting `Cache-Tag` themselves.
 
 Compare [v1.15.1...v1.16.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.15.1...v1.16.0).
 

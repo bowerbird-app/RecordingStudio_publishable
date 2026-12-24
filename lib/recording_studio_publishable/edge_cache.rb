@@ -12,6 +12,10 @@ module RecordingStudioPublishable
       RecordingStudioCache.configuration.edge_cache.enabled?
     end
 
+    def dispatch?
+      RecordingStudioCache.configuration.edge_cache.dispatch?
+    end
+
     def headers_for(policy:, recording:, extra_tags: nil)
       return {} unless enabled?
       return {} unless HttpCache.public_policy?(policy)
@@ -27,6 +31,8 @@ module RecordingStudioPublishable
     end
 
     def purge(reason: nil, event: nil, **context)
+      return unless dispatch?
+
       RecordingStudioCache::EdgeCache.purge(**resolve(**context), reason: reason, event: event)
     end
 
@@ -36,6 +42,8 @@ module RecordingStudioPublishable
       @lifecycle_subscribed = true
       LifecycleNotifications::EVENTS.each do |name, event_name|
         ActiveSupport::Notifications.subscribe(event_name) do |*args|
+          next unless dispatch?
+
           payload = ActiveSupport::Notifications::Event.new(*args).payload
           recording = RecordingStudio::Recording.find_by(id: payload[:recording_id])
           purge(recording: recording, reason: name.to_s, event: event_name) if recording

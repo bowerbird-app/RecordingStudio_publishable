@@ -128,7 +128,7 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
     assert_select "meta[property='og:title']", count: 1
     assert_select "meta[property='og:site_name']", count: 1
     assert_includes response.body, 'property="og:title" content="Public page"'
-    assert_includes response.body, 'property="og:site_name" content="Studio"'
+    assert_includes response.body, 'property="og:site_name" content="Publishable Demo"'
     assert_includes response.body, 'property="og:image" content="https://example.test/studio-card.png"'
     refute_includes response.body, "og:image:width"
     assert_select "h1", text: "Public page"
@@ -162,7 +162,7 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
     assert_select "h1", count: 1, text: "Public page"
     assert_select "meta[property='og:title']", count: 1
     assert_includes response.body, 'property="og:title" content="Public page SEO"'
-    assert_includes response.body, 'property="og:site_name" content="Studio"'
+    assert_includes response.body, 'property="og:site_name" content="Publishable Demo"'
   end
 
   test "html published page still renders" do
@@ -271,7 +271,7 @@ class PublishedControllerTest < ActionDispatch::IntegrationTest
     assert_select "meta[property='og:title']", count: 1
     assert_select "meta[property='og:site_name']", count: 1
     assert_includes response.body, 'property="og:title" content="Blog post | Notes"'
-    assert_includes response.body, 'property="og:site_name" content="Notes"'
+    assert_includes response.body, 'property="og:site_name" content="Publishable Demo"'
     refute_includes response.body, "og:image:width"
     assert_match %r{property="og:image" content="https?://[^"]+/icon\.png"}, response.body
     refute_match "studio-card.png", response.body

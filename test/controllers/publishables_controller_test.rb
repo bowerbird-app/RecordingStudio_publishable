@@ -1807,7 +1807,6 @@ class PublishablesControllerTest < ActionDispatch::IntegrationTest
 
     held.remove
     visible = CGI.unescapeHTML(document.to_html)
-    refute_includes visible, "fp-toast-region"
     refute_includes visible, line
   end
 

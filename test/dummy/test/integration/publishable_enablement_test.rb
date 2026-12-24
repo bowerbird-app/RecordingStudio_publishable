@@ -114,7 +114,7 @@ class PublishableDummyEnablementTest < ActionDispatch::IntegrationTest
   test "dummy importmap and manifest pin Flatpack CSS and JS" do
     importmap = File.read(Rails.root.join("config/importmap.rb"))
     manifest = File.read(Rails.root.join("app/assets/config/manifest.js"))
-    layout = File.read(Rails.root.join("app/views/layouts/recording_studio/default_layout.html.erb"))
+    layout_before = File.read(Rails.root.join("app/views/recording_studio/_default_layout_before.html.erb"))
     devise_layout = File.read(Rails.root.join("app/views/layouts/application.html.erb"))
     controllers = File.read(Rails.root.join("app/javascript/controllers/index.js"))
 
@@ -127,13 +127,9 @@ class PublishableDummyEnablementTest < ActionDispatch::IntegrationTest
     assert_includes manifest, "flat_pack/application.css"
     assert_includes File.read(Rails.root.join("app/assets/tailwind/application.css")),
                     "tmp/tailwind/flat_pack_components"
-    assert_includes layout, "dummy_document_attributes"
-    assert_includes layout, "dummy_language_selector"
-    assert_includes layout, 'stylesheet_link_tag "flat_pack/variables"'
-    assert_includes layout, 'stylesheet_link_tag "flat_pack/application"'
-    assert_includes layout, 'stylesheet_link_tag "flat_pack/rich_text"'
-    assert_includes layout, 'stylesheet_link_tag "tailwind"'
-    assert_includes layout, "javascript_importmap_tags"
+    refute File.exist?(Rails.root.join("app/views/layouts/recording_studio/default_layout.html.erb"))
+    assert_includes layout_before, "dummy_language_selector"
+    assert_includes layout_before, "dummy_host_chrome"
     assert_includes devise_layout, "dummy_document_attributes"
   end
 
@@ -185,7 +181,7 @@ class PublishableDummyEnablementTest < ActionDispatch::IntegrationTest
     root_gemfile = File.read(Rails.root.join("../../Gemfile"))
 
     assert_includes gemfile,
-                    'gem "recording_studio", "~> 7.8", github: "bowerbird-app/RecordingStudio", tag: "v7.8.0"'
+                    'gem "recording_studio", "~> 7.16", github: "bowerbird-app/RecordingStudio", tag: "v7.16.2"'
     assert_includes gemfile,
                     'gem "recording_studio_accessible", "~> 0.58", github: "bowerbird-app/RecordingStudio_accessible", tag: "v0.58.0"'
     assert_includes gemfile,
@@ -193,7 +189,7 @@ class PublishableDummyEnablementTest < ActionDispatch::IntegrationTest
     assert_includes gemfile,
                     'gem "recording_studio_cache", "~> 0.9", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.9.0"'
     assert_includes gemfile,
-                    'gem "flat_pack", "~> 0.2", github: "bowerbird-app/flatpack", tag: "v0.2.27"'
+                    'gem "flat_pack", ">= 0.5.19", github: "bowerbird-app/flatpack", tag: "v0.5.19"'
     assert_includes gemfile,
                     'gem "recording_studio_api", "~> 1.21", github: "bowerbird-app/RecordingStudio_api", tag: "v1.21.2"'
     assert_includes gemfile,
@@ -243,7 +239,7 @@ class PublishableDummyEnablementTest < ActionDispatch::IntegrationTest
       assert_empty Dir.glob(Rails.root.join("db/migrate/*#{migration_name}*").to_s)
     end
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio", "~> 7.8", github: "bowerbird-app/RecordingStudio", tag: "v7.8.0"
+      gem "recording_studio", "~> 7.16", github: "bowerbird-app/RecordingStudio", tag: "v7.16.2"
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
       gem "recording_studio_api", "~> 1.21", github: "bowerbird-app/RecordingStudio_api", tag: "v1.21.2",
@@ -262,7 +258,7 @@ class PublishableDummyEnablementTest < ActionDispatch::IntegrationTest
                                               require: false
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "flat_pack", "~> 0.2", github: "bowerbird-app/flatpack", tag: "v0.2.27"
+      gem "flat_pack", ">= 0.5.19", github: "bowerbird-app/flatpack", tag: "v0.5.19"
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
       gem "recording_studio_accessible", "~> 0.58", github: "bowerbird-app/RecordingStudio_accessible", tag: "v0.58.0"

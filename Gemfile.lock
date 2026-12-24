@@ -1,10 +1,10 @@
 GIT
   remote: https://github.com/bowerbird-app/RecordingStudio.git
-  revision: 65ce2d0198b37d14429d4189772d29a9ab0b39cf
-  tag: v7.8.0
+  revision: 657e01e8e18b97077c12aefabd866e56d168a655
+  tag: v7.16.2
   specs:
-    recording_studio (7.8.0)
-      flat_pack (>= 0.1.315)
+    recording_studio (7.16.2)
+      flat_pack (>= 0.5.19)
       rails (>= 8.1.4.1)
 
 GIT
@@ -122,10 +122,10 @@ GIT
 
 GIT
   remote: https://github.com/bowerbird-app/flatpack.git
-  revision: 2b4ae01e77efef7f7464e67b288d05f6502fc7f7
-  tag: v0.2.27
+  revision: 83da3ee5ab8d32d2c3aa26a388449c708b5473d9
+  tag: v0.5.19
   specs:
-    flat_pack (0.2.27)
+    flat_pack (0.5.19)
       pagy (~> 9.0)
       rails (>= 7.1, < 9)
       tailwind_merge (>= 1.5.2, < 2)
@@ -452,11 +452,11 @@ PLATFORMS
 DEPENDENCIES
   debug
   devise
-  flat_pack (~> 0.2)!
+  flat_pack (>= 0.5.19)!
   minitest-mock
   pg (~> 1.1)
   puma
-  recording_studio (~> 7.8)!
+  recording_studio (~> 7.16)!
   recording_studio_accessible (~> 0.58)!
   recording_studio_api (~> 1.21)!
   recording_studio_attachable (~> 0.34)!
@@ -503,7 +503,7 @@ CHECKSUMS
   drb (2.3.2) sha256=14c535ddc25c0a3eebace5b61d30697bd55762d6accf53fa95bca18109e318ef
   erb (6.1.0) sha256=23b3069b7da84f36519eb4a18f40bb8e79b98efa9afacdaaf19e39eff350037b
   erubi (1.13.1) sha256=a082103b0885dbc5ecf1172fede897f9ebdb745a4b97a5e8dc63953db1ee4ad9
-  flat_pack (0.2.27)
+  flat_pack (0.5.19)
   globalid (1.5.0) sha256=2b38ddb12f0765feba4a38b71032d8917ee341aaec0931f5d362eb5b192de4a3
   i18n (1.15.2) sha256=00f9eb62412fe593b2a65a97daa75300d37abb8f7202ec748e94b6d46a9dd1b5
   io-console (0.9.6) sha256=1df4aee1622ab6666cd0a5ae5ad9ccc77bddd32d6c3a325fa452011ef1e4b9c1
@@ -559,7 +559,7 @@ CHECKSUMS
   rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
   rbs (4.4.0) sha256=4e33e5fb6735a0a0bae8acc726c34f0cc404c47dd0895ec27c0b317f59b5463a
   rdoc (8.2.0) sha256=c5dd59a5bec8d5eb2fda9e1de9fa9613576039ee42eaf73d209e2fb6cc67d70c
-  recording_studio (7.8.0)
+  recording_studio (7.16.2)
   recording_studio_accessible (0.58.0)
   recording_studio_api (1.21.2)
   recording_studio_attachable (0.34.0)

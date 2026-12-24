@@ -9,6 +9,7 @@ require "securerandom"
 
 class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
+  include ActiveSupport::Testing::TimeHelpers
 
   TEST_PASSWORD = "PublishableEdgeCachePassword!2026"
 
@@ -196,22 +197,135 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
     assert_empty @purge_payloads
   end
 
+  test "publish asks the purge helper to drop the parent recording" do
+    article = draft_article("Publish purge", slug: "publish-purge")
+    enable_edge_cache!
+
+    purged = capture_lifecycle_purges do
+      RecordingStudioPublishable::Services::Publishables::Transition.call(
+        parent_recording: article.fetch(:parent),
+        transition: "publish"
+      ).value!
+    end
+
+    assert_lifecycle_purge(purged, article, reason: "published", event: "published.recording_studio_publishable")
+  end
+
   test "unpublish asks the purge helper to drop the parent recording" do
     article = publish_article("Lifecycle purge", slug: "lifecycle-purge")
     enable_edge_cache!
-    purged = []
 
-    RecordingStudioPublishable::EdgeCache.stub(:purge, ->(**kwargs) { purged << kwargs }) do
+    purged = capture_lifecycle_purges do
       RecordingStudioPublishable::Services::Publishables::Transition.call(
         parent_recording: article.fetch(:parent),
         transition: "unpublish"
       ).value!
     end
 
-    assert_equal 1, purged.size
-    assert_equal article.fetch(:parent).id, purged.first[:recording].id
-    assert_equal "unpublished", purged.first[:reason]
-    assert_equal "unpublished.recording_studio_publishable", purged.first[:event]
+    assert_lifecycle_purge(purged, article, reason: "unpublished", event: "unpublished.recording_studio_publishable")
+  end
+
+  test "revise asks the purge helper to drop the parent recording" do
+    article = publish_article("Revise purge", slug: "revise-purge")
+    enable_edge_cache!
+
+    purged = capture_lifecycle_purges do
+      RecordingStudioPublishable::Services::Publishables::Update.call(
+        parent_recording: article.fetch(:parent),
+        attributes: { slug: "revise-purge", status: "published", seo_title: "Revised SEO" }
+      ).value!
+    end
+
+    assert_lifecycle_purge(purged, article, reason: "revised", event: "revised.recording_studio_publishable")
+  end
+
+  test "scheduled publish asks the purge helper to drop the parent recording" do
+    article = draft_article("Scheduled publish purge", slug: "scheduled-publish-purge")
+    enable_edge_cache!
+
+    freeze_time do
+      publish_at = 2.days.from_now
+      RecordingStudioPublishable::Services::Publishables::Update.call(
+        parent_recording: article.fetch(:parent),
+        attributes: {
+          slug: "scheduled-publish-purge",
+          status: "published",
+          publish_at: publish_at,
+          time_zone: "UTC"
+        }
+      ).value!
+
+      travel publish_at - Time.current
+      purged = capture_lifecycle_purges do
+        RecordingStudioPublishable::WindowTransitionJob.perform_now(
+          article.fetch(:parent).id, "publish", publish_at.iso8601
+        )
+      end
+
+      assert_lifecycle_purge(purged, article, reason: "published", event: "published.recording_studio_publishable")
+    end
+  end
+
+  test "scheduled unpublish asks the purge helper to drop the parent recording" do
+    article = draft_article("Scheduled unpublish purge", slug: "scheduled-unpublish-purge")
+    enable_edge_cache!
+
+    freeze_time do
+      unpublish_at = 2.days.from_now
+      RecordingStudioPublishable::Services::Publishables::Update.call(
+        parent_recording: article.fetch(:parent),
+        attributes: {
+          slug: "scheduled-unpublish-purge",
+          status: "published",
+          unpublish_at: unpublish_at,
+          time_zone: "UTC"
+        }
+      ).value!
+
+      travel unpublish_at - Time.current
+      purged = capture_lifecycle_purges do
+        RecordingStudioPublishable::WindowTransitionJob.perform_now(
+          article.fetch(:parent).id, "unpublish", unpublish_at.iso8601
+        )
+      end
+
+      assert_lifecycle_purge(purged, article, reason: "unpublished", event: "unpublished.recording_studio_publishable")
+    end
+  end
+
+  test "disabled edge cache leaves a private response etag untouched" do
+    response = Struct.new(:headers) do
+      def set_header(name, value)
+        headers[name] = value
+      end
+
+      def delete_header(name)
+        headers.delete(name)
+      end
+    end.new({ "ETag" => '"keep-me"', "Cache-Tag" => "rsc:rec:1" })
+
+    RecordingStudioPublishable::HttpCache.private_no_store!(response)
+
+    assert_equal '"keep-me"', response.headers["ETag"]
+    assert_nil response.headers["Cache-Tag"]
+    assert_equal "private, no-store", response.headers["Cache-Control"]
+  end
+
+  test "enabled edge cache strips etag from a private response" do
+    enable_edge_cache!
+    response = Struct.new(:headers) do
+      def set_header(name, value)
+        headers[name] = value
+      end
+
+      def delete_header(name)
+        headers.delete(name)
+      end
+    end.new({ "ETag" => '"drop-me"' })
+
+    RecordingStudioPublishable::HttpCache.private_no_store!(response)
+
+    assert_nil response.headers["ETag"]
   end
 
   test "missing recording id raises instead of purging nothing" do
@@ -253,13 +367,31 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
   end
 
   def publish_article(title, slug:)
+    article = draft_article(title, slug: slug)
+    publishable = publish(article.fetch(:parent), slug: slug)
+    article.merge(publishable: publishable)
+  end
+
+  def draft_article(title, slug:)
     root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Edge workspace #{slug}"))
     parent = RecordingStudio::Recording.create!(
       recordable: Article.create!(title: title),
       parent_recording: root
     )
-    publishable = publish(parent, slug: slug)
-    { root: root, parent: parent, publishable: publishable }
+    { root: root, parent: parent }
+  end
+
+  def capture_lifecycle_purges(&)
+    purged = []
+    RecordingStudioPublishable::EdgeCache.stub(:purge, ->(**kwargs) { purged << kwargs }, &)
+    purged
+  end
+
+  def assert_lifecycle_purge(purged, article, reason:, event:)
+    assert_equal 1, purged.size
+    assert_equal article.fetch(:parent).id, purged.first[:recording].id
+    assert_equal reason, purged.first[:reason]
+    assert_equal event, purged.first[:event]
   end
 
   def publish(parent, slug:)

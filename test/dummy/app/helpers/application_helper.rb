@@ -19,6 +19,29 @@ module ApplicationHelper
     flat_pack_page_nav(**nav)
   end
 
+  # Workspace switcher and Sign out. Recording Studio's default layout already
+  # draws page buttons, so this chrome stays separate from that group.
+  def dummy_host_chrome
+    return unless user_signed_in?
+    return if publishable_hides_page_nav_right?
+
+    chrome = []
+    switcher = recording_studio_root_switch_for(style: :ghost, size: :sm)
+    chrome << switcher if switcher
+    chrome << FlatPack::Button::Component.new(
+      text: "Sign out",
+      style: :ghost,
+      size: :sm,
+      href: main_app.destroy_user_session_path,
+      data: { turbo_method: :delete }
+    )
+    return if chrome.empty?
+
+    render(FlatPack::ButtonGroup::Component.new(variant: :outlined, collapse: :menu, collapse_at: 1200)) do |group|
+      chrome.each { |component| group.button(component) }
+    end
+  end
+
   # Workspace, sign out, and page actions share one collapsing group.
   # The language field stays beside Back so it is rendered once.
   def dummy_host_actions
