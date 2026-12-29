@@ -14,24 +14,11 @@ module RecordingStudioPublishable
 
     module_function
 
-    def remember_from_publishable(publishable)
-      return unless EdgeCache.dispatch?
-      return unless publishable.published_state?
-
-      recording = publishable_recording_for(publishable)
-      if recording.nil?
-        raise ArgumentError,
-              "publishable edge purge could not find recording for publishable #{publishable.id.inspect}"
-      end
-
-      remember(publishable, recording)
-    end
-
     def remember_from_recording(recording)
       return unless EdgeCache.dispatch?
       return unless publishable_recording?(recording)
 
-      remember(recording, recording)
+      remember(recording)
     end
 
     def purge_remembered(owner)
@@ -42,26 +29,25 @@ module RecordingStudioPublishable
       dispatch_purge(remembered)
     end
 
-    def remember(owner, recording)
+    def remember(recording)
       current = current_recording(recording)
       publishable = current_publishable(current)
+      return if publishable.nil?
       return unless publishable.published_state?
 
-      owner.instance_variable_set(REMEMBERED_KEY, purge_context_for(current))
+      context = purge_context_for(current)
+      return if context.nil?
+
+      recording.instance_variable_set(REMEMBERED_KEY, context)
     end
     private_class_method :remember
 
     def purge_context_for(recording)
       parent = recording.parent_recording
-      if parent.nil?
-        raise ArgumentError, "publishable edge purge could not find parent for recording #{recording.id.inspect}"
-      end
+      return skip_purge(recording, "parent recording is missing") if parent.nil?
 
       public_path = EdgeCachePaths.public_path_for(parent)
-      if public_path.blank?
-        raise ArgumentError,
-              "publishable edge purge could not build public path for recording #{recording.id.inspect}"
-      end
+      return skip_purge(recording, "public path is missing") if public_path.blank?
 
       purge_context(parent, public_path)
     end
@@ -76,11 +62,17 @@ module RecordingStudioPublishable
       publishable = recording.recordable
       return publishable if publishable.present?
 
-      raise ArgumentError,
-            "publishable edge purge could not load publishable #{recording.recordable_id.inspect} " \
-            "for recording #{recording.id.inspect}"
+      skip_purge(recording, "publishable #{recording.recordable_id.inspect} is missing")
     end
     private_class_method :current_publishable
+
+    def skip_purge(recording, reason)
+      Rails.logger.warn(
+        "publishable edge purge skipped for recording #{recording.id.inspect}: #{reason}"
+      )
+      nil
+    end
+    private_class_method :skip_purge
 
     def purge_context(parent, public_path)
       {
@@ -107,15 +99,6 @@ module RecordingStudioPublishable
     def publishable_recording?(recording)
       recording.respond_to?(:recordable_type) &&
         recording.recordable_type.to_s == EdgeCache::PUBLISHABLE_TYPE
-    end
-
-    def publishable_recording_for(publishable)
-      return unless defined?(RecordingStudio::Recording)
-
-      RecordingStudio::Recording.find_by(
-        recordable_type: EdgeCache::PUBLISHABLE_TYPE,
-        recordable_id: publishable.id
-      )
     end
   end
 end

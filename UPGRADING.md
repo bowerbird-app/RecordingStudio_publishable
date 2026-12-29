@@ -8,7 +8,7 @@ Hard-deleting a published recording now purges its public URL. Publishable rows 
 
 Draft and unpublished publishables are not public cache entries. Hard-deleting those recordings purges nothing. Unpublish already purged the live path.
 
-Trashable purge uses the same `recording.destroy!` path, so a published recording that is trashed and later purged also drops the public URL. `delete_all` on recordings or publishable rows skips callbacks and does not purge. Call `recording.purge_publishable_edge_cache!` before a SQL delete.
+Trashable purge uses the same `recording.destroy!` path, so a published recording that is trashed and later purged also drops the public URL. If the parent or public path cannot be resolved, the gem logs a warning and still lets the hard delete finish. `delete_all` on recordings or publishable rows skips callbacks and does not purge. Call `recording.purge_publishable_edge_cache!` before a SQL delete.
 
 Compare [v1.17.0...v1.17.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.17.0...v1.17.1).
 

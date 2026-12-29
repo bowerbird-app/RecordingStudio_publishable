@@ -16,10 +16,12 @@ class PublishableHardDeleteEdgeCacheTest < ActiveSupport::TestCase
     @purge_payloads = []
     RecordingStudioCache.reset_configuration!
     TrashableFlow.snapshot_committed_data!
+    TrashableFlow.install!
   end
 
   teardown do
     RecordingStudioCache.reset_configuration!
+    TrashableFlow.restore!
     TrashableFlow.clear_committed_data_since_snapshot!
   end
 
@@ -69,6 +71,47 @@ class PublishableHardDeleteEdgeCacheTest < ActiveSupport::TestCase
     child.destroy!
     parent.destroy!
 
+    assert_empty @purge_payloads
+  end
+
+  test "trashable purge of a published parent purges the former public path once" do
+    article = publish_article("Trashable purge", slug: "trashable-purge-#{SecureRandom.hex(4)}")
+    enable_edge_cache!
+    public_path = expected_public_path(article)
+    parent = article.fetch(:parent)
+    child = article.fetch(:publishable)
+
+    TrashableFlow.trash!(parent)
+    parent.reload
+    child.reload
+    @purge_payloads.clear
+
+    parent.recording_studio_trashable_purge!
+
+    matching = @purge_payloads.select { |payload| payload[:public_path] == public_path }
+    assert_equal 1, matching.size
+    assert_equal public_path, matching.first[:public_path]
+    assert_equal "destroy", matching.first[:reason]
+    assert_equal "destroyed", matching.first[:event]
+    assert_equal parent.id.to_s, matching.first[:recording_id]
+    assert_nil RecordingStudio::Recording.find_by(id: child.id)
+    assert_nil RecordingStudio::Recording.find_by(id: parent.id)
+  end
+
+  test "hard delete still succeeds when the public path cannot be resolved" do
+    article = publish_article("Missing path", slug: "missing-path-#{SecureRandom.hex(4)}")
+    enable_edge_cache!
+    child = article.fetch(:publishable)
+    parent = article.fetch(:parent)
+    publishable_id = child.recordable_id
+
+    RecordingStudioPublishable::Publishable.where(id: publishable_id).delete_all
+
+    child.destroy!
+
+    assert child.destroyed?
+    assert_nil RecordingStudio::Recording.find_by(id: child.id)
+    assert RecordingStudio::Recording.exists?(id: parent.id)
     assert_empty @purge_payloads
   end
 

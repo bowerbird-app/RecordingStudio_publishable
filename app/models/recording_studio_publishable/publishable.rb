@@ -39,7 +39,6 @@ module RecordingStudioPublishable
     validate :publish_window_is_valid
 
     include FirstPublishedAt
-    include HardDeleteEdgeCache
 
     scope :currently_published, lambda {
       now = Time.current
