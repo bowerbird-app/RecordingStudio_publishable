@@ -55,6 +55,14 @@ class AnonymousShellTest < Minitest::Test
     assert RecordingStudioPublishable::AnonymousShell.request?(fake_controller(method: :head))
   end
 
+  def test_active_reads_the_request_env_flag
+    request = FakeRequest.new(:get, {}, {})
+    request.env[RecordingStudioPublishable::AnonymousShell::ENV_KEY] = true
+
+    assert RecordingStudioPublishable::AnonymousShell.active?(request)
+    refute RecordingStudioPublishable::AnonymousShell.active?(FakeRequest.new(:get, {}, {}))
+  end
+
   private
 
   def enable_shell!
@@ -83,6 +91,10 @@ class AnonymousShellTest < Minitest::Test
 
     def query_parameters
       @query
+    end
+
+    def env
+      @env ||= {}
     end
 
     attr_reader :cookies

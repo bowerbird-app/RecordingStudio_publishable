@@ -67,11 +67,11 @@ module RecordingStudioPublishable
       viewer_fragment_providers[name] = provider
     end
 
-    def register_viewer_reload_origin(callable = nil, &block)
+    def register_viewer_reload_origin(callable = nil, name: nil, &block)
       check = callable || block
       raise ArgumentError, "viewer reload_origin check must respond to call" unless check.respond_to?(:call)
 
-      viewer_reload_origin_checks << check
+      viewer_reload_origin_checks[reload_origin_key(check, name)] = check
     end
 
     def layout=(value)
@@ -289,7 +289,7 @@ module RecordingStudioPublishable
       @edge_cache_signed_in_shell = false
       @viewer_hint_cookie_name = "rs_signed_in"
       @viewer_fragment_providers = {}
-      @viewer_reload_origin_checks = []
+      @viewer_reload_origin_checks = {}
     end
 
     def share_button_setting
@@ -297,6 +297,8 @@ module RecordingStudioPublishable
     end
 
     def default_current_actor_resolver(controller: nil)
+      return if controller.respond_to?(:request) && AnonymousShell.active?(controller.request)
+
       recording_studio_actor = resolve_recording_studio_actor
       return recording_studio_actor if recording_studio_actor.present?
       return unless controller.respond_to?(:current_user, true)
@@ -404,6 +406,16 @@ module RecordingStudioPublishable
         text = item.to_s.strip
         text unless text.empty?
       end.freeze
+    end
+
+    def reload_origin_key(check, name)
+      named = name.to_s.strip
+      return named if named.present?
+
+      location = check.source_location if check.respond_to?(:source_location)
+      return location.join(":") if location
+
+      check.object_id.to_s
     end
 
     def resolve_callable(callable, **kwargs)

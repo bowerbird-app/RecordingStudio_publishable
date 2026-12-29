@@ -16,9 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `GET /publishable_viewer/:uuid` is the private hydration endpoint. It sits outside `/published/*`, always sends `Cache-Control: private, no-store` and `Vary: Cookie`, and uses the normal Rails session. Signed-out JSON is `{ signed_in: false, csrf_token: null, reload_origin: false, fragments: {} }`.
 - `RecordingStudioPublishable.register_viewer_fragment` and `register_viewer_reload_origin` let press kits, press centers, followable, and the host add slot HTML and origin-reload checks.
 - `config.viewer_hint_cookie_name` (default `rs_signed_in`) names the non-HttpOnly hint cookie. The `publishable-hydrate` Stimulus controller fetches the viewer endpoint only when that cookie is present. Helpers `publishable_hydrate_root` and `publishable_hydrate_slot` emit the controller and `data-publishable-hydrate-slot` markers.
+- `RecordingStudioPublishable::AnonymousShell.active?(request)` is the host contract for `request_actor` and `request_root`. Those hooks must return `nil` on the anonymous shell. Inner public renderers also see a nil `current_user`. Pending flash stays out of the cached HTML. A profile locale the shell did not render returns `reload_origin: true`.
 
 ### Upgrade notes
-- Bump to `1.17.0`. No migration. Leave `edge_cache_signed_in_shell` false and Phase 1 public pages stay as they were in 1.16.2. Turn the flag on only after the host sets the hint cookie on sign-in and registers any slot fragments. See UPGRADING.
+- Bump to `1.17.0`. No migration. Leave `edge_cache_signed_in_shell` false and Phase 1 public pages stay as they were in 1.16.2. Turn the flag on only after the host sets the hint cookie on sign-in, registers any slot fragments, returns `nil` from `request_actor` / `request_root` when `AnonymousShell.active?(request)`, and keeps `publishable_hydrate_root` in any `_default_layout_body_end` override. See UPGRADING.
 - Compare [v1.16.2...v1.17.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.16.2...v1.17.0).
 
 ## [1.16.2] - 2026-12-24

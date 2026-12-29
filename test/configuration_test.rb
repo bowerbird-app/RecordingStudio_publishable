@@ -369,7 +369,11 @@ class ConfigurationTest < Minitest::Test
     configuration.register_viewer_reload_origin(reload_check)
 
     assert_equal fragment, configuration.viewer_fragment_providers["account_nav"]
-    assert_equal [reload_check], configuration.viewer_reload_origin_checks
+    assert_equal [reload_check], configuration.viewer_reload_origin_checks.values
+    configuration.register_viewer_reload_origin(reload_check, name: "embargo")
+    configuration.register_viewer_reload_origin(reload_check, name: "embargo")
+    assert_equal reload_check, configuration.viewer_reload_origin_checks["embargo"]
+    assert_equal 2, configuration.viewer_reload_origin_checks.size
     assert_raises(ArgumentError) { configuration.register_viewer_fragment(" ", fragment) }
     assert_raises(ArgumentError) { configuration.register_viewer_fragment("nav", nil) }
   end

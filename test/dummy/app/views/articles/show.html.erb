@@ -27,6 +27,12 @@
       <div class="space-y-4 text-sm leading-7">
         <p><strong>Public path:</strong> <%= resolved_public_path %></p>
         <p><strong>Public URL:</strong> <%= resolved_public_url %></p>
+        <% if @inner_viewer_email.present? %>
+          <p data-inner-viewer><%= @inner_viewer_email %></p>
+        <% end %>
+        <% if @inner_actor_email.present? %>
+          <p data-inner-actor><%= @inner_actor_email %></p>
+        <% end %>
       </div>
     <% end %>
   <% end %>

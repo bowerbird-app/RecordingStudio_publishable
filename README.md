@@ -639,11 +639,11 @@ Host filters that set cookies are stripped on a public cached page. Skip those f
 
 `RecordingStudioPublishable.configuration.edge_cache_signed_in_shell` starts false. Phase 1 hosts keep the rules above.
 
-When the flag is true, a public published GET or HEAD renders the canonical anonymous HTML shell even if the browser sends session or remember cookies. A cacheable page writes public edge `Cache-Control` through `HttpCachePolicy` and `RecordingStudioCache::EdgeCache`, strips `Set-Cookie`, and omits CSRF meta tags and signed-in markup. Call `publishable_anonymous_shell?` or `publishable_edge_cache_shell?` from a layout when the shell is on.
+When the flag is true, a public published GET or HEAD renders the canonical anonymous HTML shell even if the browser sends session or remember cookies. A cacheable page writes public edge `Cache-Control` through `HttpCachePolicy` and `RecordingStudioCache::EdgeCache`, strips `Set-Cookie`, and omits CSRF meta tags and signed-in markup. Call `publishable_anonymous_shell?` or `publishable_edge_cache_shell?` from a layout when the shell is on. Host `request_actor` and `request_root` hooks must return `nil` when `RecordingStudioPublishable::AnonymousShell.active?(request)` is true, including when those hooks would otherwise read Warden.
 
 The shell stays off, and the response stays `Cache-Control: private, no-store`, when `?_origin=1` is present, when the `recording_studio_locale` cookie is present, when the request is not GET or HEAD, or when the page is private, draft, unpublished, grant-gated, or missing.
 
-Signed-in chrome comes back from `GET /publishable_viewer/:uuid`. That path never starts with `/published/`, so a CDN rule on `/published/` cannot store it. The endpoint uses the normal Rails session, always sends `Cache-Control: private, no-store` and `Vary: Cookie`, and returns:
+Signed-in chrome comes back from `GET /publishable_viewer/:uuid`. That path never starts with `/published/`, so a CDN rule on `/published/` cannot store it. The endpoint uses the normal Rails session, always sends `Cache-Control: private, no-store` and `Vary: Cookie` (including error responses), and returns:
 
 ```json
 {
@@ -658,7 +658,7 @@ Signed-in chrome comes back from `GET /publishable_viewer/:uuid`. That path neve
 
 A signed-out visitor gets `signed_in: false`, `csrf_token: null`, `reload_origin: false`, and empty `fragments`. An unknown or unpublished uuid returns 404 with the same private headers.
 
-Register fragments and origin-reload checks on the gem:
+Call `register_viewer_fragment` and `register_viewer_reload_origin` from an initializer. A later registration with the same fragment name, or the same reload-origin `name:` / source location, replaces the earlier one so a reload does not stack duplicates. A fragment provider must authorize record-level access for that actor and recording before it returns HTML.
 
 ```ruby
 RecordingStudioPublishable.register_viewer_fragment("account_nav") do |controller:, recording:, actor:|
@@ -672,7 +672,7 @@ end
 
 `publishable_hydrate_root` mounts the `publishable-hydrate` Stimulus controller. `publishable_hydrate_slot("account_nav")` marks a region with `data-publishable-hydrate-slot`. The controller reads `viewer_hint_cookie_name` (default `rs_signed_in`). No hint cookie means no hydration request. A stale hint is cleared when the endpoint reports signed out. `reload_origin: true` adds `_origin=1` unless that param is already present. CSRF meta tags are written from `csrf_token`, then matching slots are swapped with the fragment HTML.
 
-The host sets the hint cookie on sign-in. Featured In can set the name to `fi_logged_in`. Press kits, press centers, and followable register their own slots.
+The host sets the hint cookie on sign-in. Featured In can set the name to `fi_logged_in`. Press kits, press centers, and followable register their own slots. A host that overrides `app/views/recording_studio/_default_layout_body_end.html.erb`, including Featured In, must keep `<%= publishable_hydrate_root if respond_to?(:publishable_hydrate_root) %>`. A profile locale that the anonymous shell did not use makes the viewer payload return `reload_origin: true` when the locale cookie is absent.
 
 ## Saved HTML
 

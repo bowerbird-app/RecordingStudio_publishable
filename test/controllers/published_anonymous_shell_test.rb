@@ -7,6 +7,39 @@ require "devise/test/integration_helpers"
 require "rails/test_help"
 require "securerandom"
 
+module FlashPlantProbe
+  def plant_publishable_shell_flash
+    return unless params[:plant_publishable_flash].present?
+
+    flash[:notice] = params[:plant_publishable_flash]
+  end
+end
+
+HomeController.prepend(FlashPlantProbe)
+HomeController.before_action :plant_publishable_shell_flash
+
+module InnerRendererShellProbe
+  def show
+    return super unless Thread.current[:publishable_inner_shell_probe]
+
+    user = current_user
+    @inner_viewer_email = user.email if user.respond_to?(:email)
+    Current.actor = user if user
+    @inner_actor_email = Current.actor.email if Current.actor.respond_to?(:email)
+    Thread.current[:publishable_inner_user] = user
+  end
+end
+
+module PublishedShellRenderProbe
+  def render_public_template(template, layout)
+    Thread.current[:publishable_inner_actor_after] = Current.actor if Thread.current[:publishable_inner_shell_probe]
+    super
+  end
+end
+
+ArticlesController.prepend(InnerRendererShellProbe)
+RecordingStudioPublishable::PublishedController.prepend(PublishedShellRenderProbe)
+
 class PublishedAnonymousShellTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
 
@@ -21,6 +54,9 @@ class PublishedAnonymousShellTest < ActionDispatch::IntegrationTest
   teardown do
     RecordingStudioPublishable.configuration.edge_cache_signed_in_shell = @previous_shell
     RecordingStudioCache.reset_configuration!
+    Thread.current[:publishable_inner_shell_probe] = nil
+    Thread.current[:publishable_inner_user] = nil
+    Thread.current[:publishable_inner_actor_after] = nil
   end
 
   test "phase 1 default still personalizes a signed-in public article" do
@@ -59,6 +95,35 @@ class PublishedAnonymousShellTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "data-publishable-hydrate-slot=\"article_actions\""
     assert_includes response.body, "/publishable_viewer/#{article.fetch(:publishable).id}"
     refute_set_cookie
+  end
+
+  test "inner renderer cannot leak current_user or Current.actor into the shell" do
+    article = publish_article("Inner renderer shell", slug: "inner-renderer-shell")
+    enable_shell!
+    user = sign_in_editor
+    Thread.current[:publishable_inner_shell_probe] = true
+
+    get article_path(article)
+
+    assert_response :success
+    refute_includes response.body, user.email
+    refute_includes response.body, "data-inner-viewer"
+    refute_includes response.body, "data-inner-actor"
+    assert_nil Thread.current[:publishable_inner_user]
+    assert_nil Thread.current[:publishable_inner_actor_after]
+  end
+
+  test "pending session flash stays out of the cached shell and remains in session" do
+    article = publish_article("Flash shell", slug: "flash-shell")
+    enable_shell!
+    sign_in_editor
+    get "/", params: { plant_publishable_flash: "Secret signed-in flash" }
+
+    get article_path(article)
+
+    assert_response :success
+    refute_includes response.body, "Secret signed-in flash"
+    assert_equal "Secret signed-in flash", session_flash_notice
   end
 
   test "phase 2 remember cookie still serves the anonymous shell" do
@@ -269,6 +334,12 @@ class PublishedAnonymousShellTest < ActionDispatch::IntegrationTest
     )
     sign_in user
     user
+  end
+
+  def session_flash_notice
+    raw = session["flash"]
+    flashes = raw["flashes"] if raw.respond_to?(:[])
+    flashes["notice"] if flashes.respond_to?(:[])
   end
 
   def remember_editor

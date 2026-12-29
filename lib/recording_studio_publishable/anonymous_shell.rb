@@ -6,11 +6,18 @@ module RecordingStudioPublishable
   module AnonymousShell
     ORIGIN_PARAM = "_origin"
     LOCALE_COOKIE = "recording_studio_locale"
+    ENV_KEY = "recording_studio_publishable.anonymous_shell"
 
     module_function
 
     def enabled?
       RecordingStudioPublishable.configuration.edge_cache_signed_in_shell?
+    end
+
+    def active?(request)
+      return false unless request.respond_to?(:env)
+
+      request.env[ENV_KEY] == true
     end
 
     def request?(controller)
@@ -52,11 +59,39 @@ module RecordingStudioPublishable
     end
 
     def mark!(controller)
-      controller.instance_variable_set(:@publishable_anonymous_shell, request?(controller))
+      active = request?(controller)
+      controller.instance_variable_set(:@publishable_anonymous_shell, active)
+      write_env!(controller, active)
+      active
     end
 
     def marked?(controller)
       controller.instance_variable_get(:@publishable_anonymous_shell) == true
+    end
+
+    def apply_to_inner!(controller)
+      return unless controller.respond_to?(:request) && active?(controller.request)
+
+      hide_inner_viewer!(controller)
+      mask_flash!(controller)
+      clear_current_actor
+    end
+
+    def reassert_anonymous_actor!(request)
+      return unless active?(request)
+
+      clear_current_actor
+    end
+
+    def mask_flash!(controller)
+      empty_flash = ActionDispatch::Flash::FlashHash.new
+      controller.define_singleton_method(:flash) { empty_flash }
+    end
+
+    def clear_current_actor
+      return unless defined?(Current) && Current.respond_to?(:actor=)
+
+      Current.actor = nil
     end
 
     def query_value(request, name)
@@ -71,6 +106,20 @@ module RecordingStudioPublishable
       return cookies[name] if cookies.respond_to?(:[])
 
       nil
+    end
+
+    def write_env!(controller, active)
+      request = controller.request if controller.respond_to?(:request)
+      return unless request.respond_to?(:env)
+
+      request.env[ENV_KEY] = active
+    end
+
+    def hide_inner_viewer!(controller)
+      controller.define_singleton_method(:publishable_anonymous_shell?) { true }
+      controller.define_singleton_method(:publishable_edge_cache_shell?) { true }
+      controller.define_singleton_method(:current_user) { nil } if controller.respond_to?(:current_user, true)
+      controller.define_singleton_method(:user_signed_in?) { false }
     end
   end
 end

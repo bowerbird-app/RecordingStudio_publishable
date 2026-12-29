@@ -3,6 +3,10 @@
 module RecordingStudioPublishable
   module HydrateHelper
     def publishable_anonymous_shell?
+      if controller.respond_to?(:request) &&
+         RecordingStudioPublishable::AnonymousShell.active?(controller.request)
+        return true
+      end
       return controller.publishable_anonymous_shell? if controller.respond_to?(:publishable_anonymous_shell?)
 
       false

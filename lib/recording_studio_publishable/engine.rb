@@ -30,6 +30,10 @@ module RecordingStudioPublishable
       )
     end
 
+    initializer "recording_studio_publishable.viewer_cache_headers" do |app|
+      insert_viewer_cache_headers(app)
+    end
+
     initializer "recording_studio_publishable.saved_html" do
       config.after_initialize do
         RecordingStudioPublishable::SavedHtml.subscribe_lifecycle!
@@ -95,6 +99,13 @@ module RecordingStudioPublishable
     end
 
     private
+
+    def insert_viewer_cache_headers(app)
+      app.middleware.insert_before(
+        ActionDispatch::ShowExceptions,
+        RecordingStudioPublishable::ViewerCacheHeaders
+      )
+    end
 
     def register_publishable_recordable_type
       return unless publishable_parent_types_registered?

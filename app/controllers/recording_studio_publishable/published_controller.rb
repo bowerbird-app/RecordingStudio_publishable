@@ -24,6 +24,12 @@ module RecordingStudioPublishable
       defined?(super) ? super : false
     end
 
+    def flash
+      return anonymous_shell_flash if publishable_anonymous_shell?
+
+      super
+    end
+
     def publishable_anonymous_shell?
       RecordingStudioPublishable::AnonymousShell.marked?(self)
     end
@@ -39,6 +45,11 @@ module RecordingStudioPublishable
       return unless publishable_anonymous_shell?
 
       RecordingStudioPublishable::HttpCache.skip_session!(request)
+      RecordingStudioPublishable::AnonymousShell.clear_current_actor
+    end
+
+    def anonymous_shell_flash
+      @anonymous_shell_flash ||= ActionDispatch::Flash::FlashHash.new
     end
 
     def find_publishable_recording

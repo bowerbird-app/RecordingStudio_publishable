@@ -44,9 +44,66 @@ module RecordingStudioPublishable
     end
 
     def reload_origin?(controller, recording, actor)
-      RecordingStudioPublishable.configuration.viewer_reload_origin_checks.any? do |check|
+      return true if locale_mismatch?(controller, actor)
+
+      RecordingStudioPublishable.configuration.viewer_reload_origin_checks.each_value.any? do |check|
         resolve_callable(check, controller: controller, recording: recording, actor: actor) == true
       end
+    end
+
+    def locale_mismatch?(controller, actor)
+      request = controller.request if controller.respond_to?(:request)
+      return false unless request
+      return false if AnonymousShell.locale_cookie?(request)
+
+      profile = profile_locale_for(actor)
+      return false if profile.blank?
+
+      profile.to_s != shell_locale_for(request).to_s
+    end
+
+    def profile_locale_for(actor)
+      return actor.locale if actor.respond_to?(:locale) && actor.locale.present?
+
+      profile_locale_from_users_gem(actor)
+    end
+
+    def profile_locale_from_users_gem(actor)
+      return unless defined?(RecordingStudioUser) && RecordingStudioUser.respond_to?(:profile_for)
+
+      profile = RecordingStudioUser.profile_for(actor)
+      extras = profile.additional_profile_attributes if profile.respond_to?(:additional_profile_attributes)
+      extras["locale"] if extras.respond_to?(:[])
+    end
+
+    def shell_locale_for(request)
+      return I18n.default_locale unless defined?(RecordingStudioInternationalization::Resolver)
+
+      anonymous_internationalization_locale(request)
+    end
+
+    def anonymous_internationalization_locale(request)
+      configuration = RecordingStudioInternationalization.configuration
+      resolver = anonymous_locale_resolver(configuration)
+      resolver.resolve(anonymous_locale_signals(configuration, request)).locale.code
+    end
+
+    def anonymous_locale_resolver(configuration)
+      RecordingStudioInternationalization::Resolver.new(
+        manifest: configuration.available_locales,
+        countries: configuration.country_locales,
+        default_locale: I18n.default_locale
+      )
+    end
+
+    def anonymous_locale_signals(configuration, request)
+      RecordingStudioInternationalization::Signals.new(
+        explicit: nil,
+        profile: nil,
+        stored: nil,
+        accept_language: request.headers["Accept-Language"],
+        country: configuration.country_for(request)
+      )
     end
 
     def fragments_for(controller, recording, actor)

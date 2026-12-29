@@ -7,6 +7,18 @@ require "devise/test/integration_helpers"
 require "rails/test_help"
 require "securerandom"
 
+module ViewerProfileLocale
+  def self.locales
+    @locales ||= {}
+  end
+
+  def locale
+    ViewerProfileLocale.locales[id]
+  end
+end
+
+User.include(ViewerProfileLocale) unless User < ViewerProfileLocale
+
 class PublishableViewersControllerTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
 
@@ -20,6 +32,7 @@ class PublishableViewersControllerTest < ActionDispatch::IntegrationTest
   teardown do
     RecordingStudioPublishable.configuration.viewer_fragment_providers.clear
     RecordingStudioPublishable.configuration.viewer_reload_origin_checks.clear
+    ViewerProfileLocale.locales.clear
   end
 
   test "viewer path stays outside published" do
@@ -81,6 +94,50 @@ class PublishableViewersControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Cookie", response.headers["Vary"]
   end
 
+  test "profile locale without a locale cookie asks the shell to reload origin" do
+    article = publish_article("Viewer profile locale", slug: "viewer-profile-locale")
+    user = sign_in_editor
+    ViewerProfileLocale.locales[user.id] = "fr"
+
+    get "/publishable_viewer/#{article.fetch(:publishable).id}",
+        headers: { "Accept" => "application/json" }
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal true, body["signed_in"]
+    assert_equal true, body["reload_origin"]
+    assert_equal "private, no-store", response.headers["Cache-Control"]
+  end
+
+  test "default profile locale does not force an origin reload" do
+    article = publish_article("Viewer default locale", slug: "viewer-default-locale")
+    user = sign_in_editor
+    ViewerProfileLocale.locales[user.id] = "en"
+
+    get "/publishable_viewer/#{article.fetch(:publishable).id}",
+        headers: { "Accept" => "application/json" }
+
+    assert_response :success
+    assert_equal false, JSON.parse(response.body)["reload_origin"]
+  end
+
+  test "viewer fragment errors still send private headers" do
+    article = publish_article("Viewer fragment error", slug: "viewer-fragment-error")
+    RecordingStudioPublishable.register_viewer_fragment("broken") do |**|
+      raise ArgumentError, "fragment failed"
+    end
+    sign_in_editor
+
+    with_show_exceptions do
+      get "/publishable_viewer/#{article.fetch(:publishable).id}",
+          headers: { "Accept" => "application/json" }
+    end
+
+    assert_response :internal_server_error
+    assert_equal "private, no-store", response.headers["Cache-Control"]
+    assert_equal "Cookie", response.headers["Vary"]
+  end
+
   test "unpublished uuid is a private not found" do
     article = draft_article("Viewer draft", slug: "viewer-draft")
 
@@ -112,6 +169,18 @@ class PublishableViewersControllerTest < ActionDispatch::IntegrationTest
       attributes: { slug: slug, status: "draft" }
     ).value!
     { root: root, parent: parent, publishable: publishable }
+  end
+
+  def with_show_exceptions
+    env = Rails.application.env_config
+    previous = env["action_dispatch.show_exceptions"]
+    previous_detailed = env["action_dispatch.show_detailed_exceptions"]
+    env["action_dispatch.show_exceptions"] = :all
+    env["action_dispatch.show_detailed_exceptions"] = false
+    yield
+  ensure
+    env["action_dispatch.show_exceptions"] = previous
+    env["action_dispatch.show_detailed_exceptions"] = previous_detailed
   end
 
   def with_forgery_protection

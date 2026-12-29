@@ -155,10 +155,12 @@ module RecordingStudioPublishable
       public_controller = controller_class.new
       seed_public_controller_assigns(public_controller)
       seed_public_controller_request(public_controller)
-      public_controller.public_send(action_name)
+      run_public_inner_controller(public_controller, action_name)
       merge_public_controller_assigns(public_controller)
     rescue StandardError
       nil
+    ensure
+      RecordingStudioPublishable::AnonymousShell.reassert_anonymous_actor!(request) if request
     end
 
     def resolve_public_controller_class(controller_name)
@@ -175,6 +177,12 @@ module RecordingStudioPublishable
       controller_class
     rescue NameError
       nil
+    end
+
+    def run_public_inner_controller(public_controller, action_name)
+      RecordingStudioPublishable::AnonymousShell.apply_to_inner!(public_controller)
+      public_controller.public_send(action_name)
+      RecordingStudioPublishable::AnonymousShell.reassert_anonymous_actor!(request)
     end
 
     def seed_public_controller_assigns(public_controller)

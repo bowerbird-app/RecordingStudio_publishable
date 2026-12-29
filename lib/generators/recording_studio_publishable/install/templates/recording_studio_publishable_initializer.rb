@@ -76,6 +76,8 @@ RecordingStudioPublishable.configure do |config|
   # ?_origin=1 and the recording_studio_locale cookie stay private.
   # Hydration reads GET /publishable_viewer/:uuid when the hint cookie is
   # present. Default cookie name is rs_signed_in.
+  # Host request_actor / request_root hooks must return nil when
+  # RecordingStudioPublishable::AnonymousShell.active?(request).
   # config.edge_cache_signed_in_shell = false
   # config.viewer_hint_cookie_name = "rs_signed_in"
 end

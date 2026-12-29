@@ -3,17 +3,17 @@
 module RecordingStudioPublishable
   class PublishableViewersController < ApplicationController
     skip_before_action :authenticate_user!, raise: false
+    before_action :write_private_headers
+    around_action :keep_private_headers
 
     def show
       publishable_recording = find_publishable_recording
       unless live_publishable?(publishable_recording)
         head :not_found
-        write_private_headers
         return
       end
 
       render json: ViewerPayload.build(controller: self, publishable_recording: publishable_recording)
-      write_private_headers
     end
 
     private
@@ -31,6 +31,12 @@ module RecordingStudioPublishable
     def live_publishable?(publishable_recording)
       publishable = publishable_recording&.recordable
       publishable.respond_to?(:currently_published?) && publishable.currently_published?
+    end
+
+    def keep_private_headers
+      yield
+    ensure
+      write_private_headers
     end
 
     def write_private_headers
