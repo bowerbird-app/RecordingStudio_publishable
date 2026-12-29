@@ -635,6 +635,45 @@ Publishable's subscriber only listens to Publishable's own lifecycle events: `pu
 
 Host filters that set cookies are stripped on a public cached page. Skip those filters in the host's own setup when they also change the HTML. The dummy `Article` opts in. `Page` does not, and its public show stays `private, no-store`.
 
+## Anonymous shell and viewer hydration
+
+`RecordingStudioPublishable.configuration.edge_cache_signed_in_shell` starts false. Phase 1 hosts keep the rules above.
+
+When the flag is true, a public published GET or HEAD renders the canonical anonymous HTML shell even if the browser sends session or remember cookies. A cacheable page writes public edge `Cache-Control` through `HttpCachePolicy` and `RecordingStudioCache::EdgeCache`, strips `Set-Cookie`, and omits CSRF meta tags and signed-in markup. Call `publishable_anonymous_shell?` or `publishable_edge_cache_shell?` from a layout when the shell is on.
+
+The shell stays off, and the response stays `Cache-Control: private, no-store`, when `?_origin=1` is present, when the `recording_studio_locale` cookie is present, when the request is not GET or HEAD, or when the page is private, draft, unpublished, grant-gated, or missing.
+
+Signed-in chrome comes back from `GET /publishable_viewer/:uuid`. That path never starts with `/published/`, so a CDN rule on `/published/` cannot store it. The endpoint uses the normal Rails session, always sends `Cache-Control: private, no-store` and `Vary: Cookie`, and returns:
+
+```json
+{
+  "signed_in": true,
+  "csrf_token": "...",
+  "reload_origin": false,
+  "fragments": {
+    "slot_name": "<html>..."
+  }
+}
+```
+
+A signed-out visitor gets `signed_in: false`, `csrf_token: null`, `reload_origin: false`, and empty `fragments`. An unknown or unpublished uuid returns 404 with the same private headers.
+
+Register fragments and origin-reload checks on the gem:
+
+```ruby
+RecordingStudioPublishable.register_viewer_fragment("account_nav") do |controller:, recording:, actor:|
+  controller.render_to_string(partial: "shared/account_nav")
+end
+
+RecordingStudioPublishable.register_viewer_reload_origin do |recording:, actor:|
+  false
+end
+```
+
+`publishable_hydrate_root` mounts the `publishable-hydrate` Stimulus controller. `publishable_hydrate_slot("account_nav")` marks a region with `data-publishable-hydrate-slot`. The controller reads `viewer_hint_cookie_name` (default `rs_signed_in`). No hint cookie means no hydration request. A stale hint is cleared when the endpoint reports signed out. `reload_origin: true` adds `_origin=1` unless that param is already present. CSRF meta tags are written from `csrf_token`, then matching slots are swapped with the fragment HTML.
+
+The host sets the hint cookie on sign-in. Featured In can set the name to `fi_logged_in`. Press kits, press centers, and followable register their own slots.
+
 ## Saved HTML
 
 A published show stays private unless the recordable opts in with `publishable_http_cache`, because anonymous HTML can change per request through a session, a CSRF token, a CSP nonce, or a device cookie. Saved HTML is the same opt-in rule, plus `publishable_saved_html`. It is off for every published page until that recordable opts in.

@@ -13,6 +13,7 @@ RecordingStudioPublishable::Engine.routes.draw do
   patch "/recordings/:recording_id/publishable/:transition", to: "publishables#transition",
                                                              as: :transition_recording_publishable
   get "/published/:uuid/:slug", to: "published#show", as: :publication
+  get "/publishable_viewer/:uuid", to: "publishable_viewers#show", as: :publishable_viewer
 
   # Load configured recordable classes so Publishable `.to` options register
   # custom public paths before we materialize routes.

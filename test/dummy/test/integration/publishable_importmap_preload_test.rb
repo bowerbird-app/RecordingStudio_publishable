@@ -7,6 +7,7 @@ class PublishableImportmapPreloadTest < ActiveSupport::TestCase
     controllers/publishable_share_controller
     controllers/publishable_quick_actions_controller
     controllers/publishable_schedule_controller
+    controllers/publishable_hydrate_controller
   ].freeze
 
   test "application entry preloads publishable controllers and landing does not" do

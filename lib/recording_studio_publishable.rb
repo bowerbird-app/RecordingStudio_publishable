@@ -22,6 +22,8 @@ require "recording_studio_publishable/share_preview"
 require "recording_studio_publishable/share_sheet"
 require "recording_studio_publishable/http_cache_policy"
 require "recording_studio_publishable/http_cache"
+require "recording_studio_publishable/anonymous_shell"
+require "recording_studio_publishable/viewer_payload"
 require "recording_studio_publishable/edge_cache"
 require "recording_studio_publishable/saved_html_policy"
 require "recording_studio_publishable/saved_html"
@@ -83,6 +85,14 @@ module RecordingStudioPublishable
 
     def purge_edge_cache!(...)
       EdgeCache.purge(...)
+    end
+
+    def register_viewer_fragment(...)
+      configuration.register_viewer_fragment(...)
+    end
+
+    def register_viewer_reload_origin(...)
+      configuration.register_viewer_reload_origin(...)
     end
   end
 end

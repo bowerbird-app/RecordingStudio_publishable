@@ -14,7 +14,9 @@
     <%= publishable_share_button(@recording, mode: :modal, icon_only: false) %>
   </div>
 
-  <% if user_signed_in? %>
+  <% if publishable_anonymous_shell? %>
+    <%= publishable_hydrate_slot("article_actions") %>
+  <% elsif user_signed_in? %>
     <div class="flex flex-wrap gap-2">
       <%= render RecordingStudioPublishable::QuickActions::Component.new(recording: @recording) %>
     </div>

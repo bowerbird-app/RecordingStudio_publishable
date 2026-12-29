@@ -14,7 +14,7 @@ module RecordingStudioPublishable
     module_function
 
     def apply(controller, preview:)
-      if preview || !live?(controller)
+      if preview || !live?(controller) || AnonymousShell.bypass_cache?(controller)
         deny!(controller)
         return
       end
@@ -33,7 +33,7 @@ module RecordingStudioPublishable
 
       if decision[:public]
         write_public!(controller.response, decision)
-        skip_session!(controller.request)
+        HttpCache.skip_session!(controller.request)
       else
         private_no_store!(controller.response)
       end
@@ -45,6 +45,11 @@ module RecordingStudioPublishable
       return unless RecordingStudioCache.configuration.edge_cache.enabled?
 
       response.delete_header("ETag") if response.respond_to?(:delete_header)
+    end
+
+    def skip_session!(request)
+      options = request.session_options if request.respond_to?(:session_options)
+      options[:skip] = true if options
     end
   end
 end

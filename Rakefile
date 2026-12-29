@@ -12,6 +12,8 @@ DUMMY_TEST_FILES = %w[
   test/controllers/published_http_cache_test.rb
   test/controllers/published_edge_cache_test.rb
   test/controllers/published_saved_html_test.rb
+  test/controllers/published_anonymous_shell_test.rb
+  test/controllers/publishable_viewers_controller_test.rb
   test/models/recording_studio_publishable/publishable_test.rb
   test/models/recording_studio_publishable/first_published_at_test.rb
   test/services/recording_studio_publishable/publications/ensure_child_test.rb

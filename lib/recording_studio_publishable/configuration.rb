@@ -23,7 +23,8 @@ module RecordingStudioPublishable
                   :quick_actions_menu_class,
                   :warnings_for
     attr_reader :public_path_configs, :public_renderer_configs, :quick_actions_states, :layout, :share_button,
-                :screens_in_modal, :site_name, :default_social_image
+                :screens_in_modal, :site_name, :default_social_image, :edge_cache_signed_in_shell,
+                :viewer_hint_cookie_name, :viewer_fragment_providers, :viewer_reload_origin_checks
 
     def initialize
       @current_actor_resolver = method(:default_current_actor_resolver)
@@ -34,8 +35,43 @@ module RecordingStudioPublishable
       @canonical_redirect_status = :found
       @warnings_for = nil
       assign_view_defaults
-      @public_path_configs = {}
-      @public_renderer_configs = {}
+      assign_route_defaults
+      assign_edge_cache_shell_defaults
+    end
+
+    def edge_cache_signed_in_shell=(value)
+      raise ArgumentError, "edge_cache_signed_in_shell must be true or false" unless [true, false].include?(value)
+
+      @edge_cache_signed_in_shell = value
+    end
+
+    def edge_cache_signed_in_shell?
+      @edge_cache_signed_in_shell == true
+    end
+
+    def viewer_hint_cookie_name=(value)
+      name = value.to_s.strip
+      raise ArgumentError, "viewer_hint_cookie_name must be a cookie name" if name.empty?
+      raise ArgumentError, "viewer_hint_cookie_name must be a cookie name" unless name.match?(/\A[A-Za-z0-9_-]+\z/)
+
+      @viewer_hint_cookie_name = name
+    end
+
+    def register_viewer_fragment(slot_name, callable = nil, &block)
+      provider = callable || block
+      raise ArgumentError, "viewer fragment provider must respond to call" unless provider.respond_to?(:call)
+
+      name = slot_name.to_s.strip
+      raise ArgumentError, "viewer fragment slot name must be present" if name.empty?
+
+      viewer_fragment_providers[name] = provider
+    end
+
+    def register_viewer_reload_origin(callable = nil, &block)
+      check = callable || block
+      raise ArgumentError, "viewer reload_origin check must respond to call" unless check.respond_to?(:call)
+
+      viewer_reload_origin_checks << check
     end
 
     def layout=(value)
@@ -234,7 +270,26 @@ module RecordingStudioPublishable
         management_close_url_resolver: management_close_url_resolver.class.name,
         public_path_configs: public_path_configs.dup,
         public_renderer_configs: public_renderer_configs.transform_values(&:to_h)
+      }.merge(edge_cache_shell_settings)
+    end
+
+    def assign_route_defaults
+      @public_path_configs = {}
+      @public_renderer_configs = {}
+    end
+
+    def edge_cache_shell_settings
+      {
+        edge_cache_signed_in_shell: edge_cache_signed_in_shell,
+        viewer_hint_cookie_name: viewer_hint_cookie_name
       }
+    end
+
+    def assign_edge_cache_shell_defaults
+      @edge_cache_signed_in_shell = false
+      @viewer_hint_cookie_name = "rs_signed_in"
+      @viewer_fragment_providers = {}
+      @viewer_reload_origin_checks = []
     end
 
     def share_button_setting

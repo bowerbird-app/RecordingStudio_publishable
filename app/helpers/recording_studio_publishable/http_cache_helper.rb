@@ -9,6 +9,7 @@ module RecordingStudioPublishable
 
     def publishable_document_security_tags
       return "".html_safe if publishable_public_http_cache?
+      return "".html_safe if respond_to?(:publishable_anonymous_shell?) && publishable_anonymous_shell?
 
       tags = []
       tags << csrf_meta_tags if respond_to?(:csrf_meta_tags)

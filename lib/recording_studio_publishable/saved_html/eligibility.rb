@@ -38,6 +38,7 @@ module RecordingStudioPublishable
     end
 
     def anonymous?(controller)
+      return true if AnonymousShell.request?(controller)
       return false if current_actor.present?
       return false if signed_in?(controller)
 
