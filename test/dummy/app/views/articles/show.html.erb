@@ -14,7 +14,9 @@
     <%= publishable_share_button(@recording, mode: :modal, icon_only: false) %>
   </div>
 
-  <% if user_signed_in? %>
+  <% if publishable_anonymous_shell? %>
+    <%= publishable_hydrate_slot("article_actions") %>
+  <% elsif user_signed_in? %>
     <div class="flex flex-wrap gap-2">
       <%= render RecordingStudioPublishable::QuickActions::Component.new(recording: @recording) %>
     </div>
@@ -25,6 +27,12 @@
       <div class="space-y-4 text-sm leading-7">
         <p><strong>Public path:</strong> <%= resolved_public_path %></p>
         <p><strong>Public URL:</strong> <%= resolved_public_url %></p>
+        <% if @inner_viewer_email.present? %>
+          <p data-inner-viewer><%= @inner_viewer_email %></p>
+        <% end %>
+        <% if @inner_actor_email.present? %>
+          <p data-inner-actor><%= @inner_actor_email %></p>
+        <% end %>
       </div>
     <% end %>
   <% end %>

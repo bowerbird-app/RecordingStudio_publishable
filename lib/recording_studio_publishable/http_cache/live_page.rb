@@ -40,7 +40,7 @@ module RecordingStudioPublishable
         decision = drop_nonce_content_security_policy!(controller, public_decision(policy, validator, controller))
         remember!(controller.request, **decision)
         write_public!(controller.response, decision)
-        skip_session!(controller.request)
+        HttpCache.skip_session!(controller.request)
         decision
       end
 
@@ -119,11 +119,6 @@ module RecordingStudioPublishable
         return unless request.respond_to?(:env)
 
         request.env[ENV_KEY]
-      end
-
-      def skip_session!(request)
-        options = request.session_options if request.respond_to?(:session_options)
-        options[:skip] = true if options
       end
     end
   end

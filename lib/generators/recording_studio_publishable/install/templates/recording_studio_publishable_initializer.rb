@@ -70,4 +70,14 @@ RecordingStudioPublishable.configure do |config|
   # publishable_saved_html returns SavedHtmlPolicy. expires_in nil keeps
   # the copy until rebuild_saved_html! or a delete. RecordingStudioCache
   # must be loaded on the host. See the README.
+  #
+  # Phase 2 anonymous shell stays off until this is true. Then a public
+  # GET/HEAD renders as a signed-out visitor, even with session cookies.
+  # ?_origin=1 and the recording_studio_locale cookie stay private.
+  # Hydration reads GET /publishable_viewer/:uuid when the hint cookie is
+  # present. Default cookie name is rs_signed_in.
+  # Host request_actor / request_root hooks must return nil when
+  # RecordingStudioPublishable::AnonymousShell.active?(request).
+  # config.edge_cache_signed_in_shell = false
+  # config.viewer_hint_cookie_name = "rs_signed_in"
 end

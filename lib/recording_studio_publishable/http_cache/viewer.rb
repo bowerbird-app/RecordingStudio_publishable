@@ -9,6 +9,12 @@ module RecordingStudioPublishable
       # Loads the session and copies the signed-in user onto Current.actor
       # when that attribute is still blank. The hook reads Current.actor.
       def prepare_viewer!(controller)
+        if AnonymousShell.request?(controller)
+          HttpCache.skip_session!(controller.request)
+          clear_current_actor
+          return
+        end
+
         load_session!(controller)
         assign_current_actor(resolved_actor(controller))
       end
@@ -54,6 +60,12 @@ module RecordingStudioPublishable
         return if Current.actor.present?
 
         Current.actor = actor
+      end
+
+      def clear_current_actor
+        return unless defined?(Current) && Current.respond_to?(:actor=)
+
+        Current.actor = nil
       end
 
       def policy_after_published_check(controller)

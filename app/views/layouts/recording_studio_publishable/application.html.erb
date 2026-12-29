@@ -38,7 +38,7 @@
         <% end %>
 
         <% nav.right do %>
-          <% if respond_to?(:user_signed_in?) && user_signed_in? && respond_to?(:current_user) %>
+          <% if respond_to?(:user_signed_in?) && user_signed_in? && respond_to?(:current_user) && !publishable_anonymous_shell? %>
             <%= render FlatPack::Avatar::Component.new(
               name: current_user.try(:name).presence || current_user.email,
               size: :sm
@@ -50,6 +50,7 @@
       <main class="flex-1 overflow-auto p-6">
         <%= yield %>
       </main>
+      <%= publishable_hydrate_root %>
     </div>
   </body>
 </html>

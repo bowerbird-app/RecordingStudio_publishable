@@ -1,5 +1,47 @@
 # Upgrading
 
+## 1.17.0 — Opt-in anonymous shell and private viewer hydration
+
+Install `recording_studio_publishable` 1.17.0. No migration.
+
+Leave `edge_cache_signed_in_shell` false and published pages stay on the 1.16.2 cache rules. A signed-in viewer still follows `publishable_http_cache`. Preview, a private policy, and a missing page stay `private, no-store`.
+
+Turn the flag on when a CDN should store one anonymous HTML shell for every visitor:
+
+```ruby
+RecordingStudioPublishable.configure do |config|
+  config.edge_cache_signed_in_shell = true
+  config.viewer_hint_cookie_name = "rs_signed_in" # or "fi_logged_in"
+end
+```
+
+A public GET or HEAD then renders as a signed-out visitor, even when the browser sends session or remember cookies. A cacheable page writes public `Cache-Control` and `Cache-Tag`, strips `Set-Cookie`, and omits CSRF meta tags. Layouts can call `publishable_anonymous_shell?` or `publishable_edge_cache_shell?`. Host `request_actor` and `request_root` hooks must return `nil` when `RecordingStudioPublishable::AnonymousShell.active?(request)` is true. Do not fall back to `request.env["warden"]` on that shell. The same flag is on `request.env["recording_studio_publishable.anonymous_shell"]`.
+
+These requests still skip the shell and stay `Cache-Control: private, no-store`:
+
+- `?_origin=1`
+- a `recording_studio_locale` cookie
+- a non-GET/HEAD request
+- preview, draft, unpublished, grant-gated (`publishable_http_cache` returns nil), and 404 responses
+
+Hydration uses `GET /publishable_viewer/:uuid`, which never starts with `/published/`. The response is always `private, no-store` with `Vary: Cookie`, including error responses. Call `register_viewer_fragment` and `register_viewer_reload_origin` from an initializer. Fragment names replace an earlier provider. Reload-origin checks replace by `name:` or by the block's source location, so a reload does not stack duplicates. Each fragment provider must authorize record-level access for the signed-in actor before it returns HTML. Register slot HTML and origin-reload checks on the gem, not by monkeypatching:
+
+```ruby
+RecordingStudioPublishable.register_viewer_fragment("account_nav") do |controller:, recording:, actor:|
+  controller.render_to_string(partial: "shared/account_nav", locals: { actor: actor, recording: recording })
+end
+
+RecordingStudioPublishable.register_viewer_reload_origin do |controller:, recording:, actor:|
+  recording.recordable.try(:hidden_during_embargo?) && actor.present?
+end
+```
+
+Mark replaceable regions with `publishable_hydrate_slot("account_nav")`. Recording Studio's default layout already prints `publishable_hydrate_root` at the end of the body. A copied layout should call that helper. A host that overrides `app/views/recording_studio/_default_layout_body_end.html.erb`, including Featured In, must keep `<%= publishable_hydrate_root if respond_to?(:publishable_hydrate_root) %>`. The Stimulus controller is `publishable-hydrate`. It makes no request when the hint cookie is absent. The host sets that cookie on sign-in. Featured In can set `viewer_hint_cookie_name` to `fi_logged_in`.
+
+If a signed-in viewer has a profile locale that the anonymous shell did not render, and the `recording_studio_locale` cookie is absent, `GET /publishable_viewer/:uuid` returns `reload_origin: true`. The hydration controller then reloads with `_origin=1`.
+
+Compare [v1.16.2...v1.17.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.16.2...v1.17.0).
+
 ## 1.16.2 — Trash purge prefers the child trashed with the parent
 
 Install `recording_studio_publishable` 1.16.2. No migration.

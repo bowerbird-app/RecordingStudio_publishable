@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-29
+
+### Added
+- `config.edge_cache_signed_in_shell` (default `false`) opts a host into the canonical anonymous HTML shell for public published GET/HEAD requests, including when the browser sends session or remember cookies.
+- When that flag is on, a cacheable public page writes public `Cache-Control` through `HttpCachePolicy` / `RecordingStudioCache::EdgeCache`, strips `Set-Cookie`, and omits CSRF meta tags and signed-in markup. `publishable_anonymous_shell?` and `publishable_edge_cache_shell?` tell layouts they are rendering that shell.
+- `?_origin=1`, a `recording_studio_locale` cookie, a non-GET/HEAD request, and a private, draft, unpublished, grant-gated, or missing page stay `Cache-Control: private, no-store`.
+- `GET /publishable_viewer/:uuid` is the private hydration endpoint. It sits outside `/published/*`, always sends `Cache-Control: private, no-store` and `Vary: Cookie`, and uses the normal Rails session. Signed-out JSON is `{ signed_in: false, csrf_token: null, reload_origin: false, fragments: {} }`.
+- `RecordingStudioPublishable.register_viewer_fragment` and `register_viewer_reload_origin` let press kits, press centers, followable, and the host add slot HTML and origin-reload checks.
+- `config.viewer_hint_cookie_name` (default `rs_signed_in`) names the non-HttpOnly hint cookie. The `publishable-hydrate` Stimulus controller fetches the viewer endpoint only when that cookie is present. Helpers `publishable_hydrate_root` and `publishable_hydrate_slot` emit the controller and `data-publishable-hydrate-slot` markers.
+- `RecordingStudioPublishable::AnonymousShell.active?(request)` is the host contract for `request_actor` and `request_root`. Those hooks must return `nil` on the anonymous shell. Inner public renderers also see a nil `current_user`. Pending flash stays out of the cached HTML. A profile locale the shell did not render returns `reload_origin: true`.
+
+### Upgrade notes
+- Bump to `1.17.0`. No migration. Leave `edge_cache_signed_in_shell` false and Phase 1 public pages stay as they were in 1.16.2. Turn the flag on only after the host sets the hint cookie on sign-in, registers any slot fragments, returns `nil` from `request_actor` / `request_root` when `AnonymousShell.active?(request)`, and keeps `publishable_hydrate_root` in any `_default_layout_body_end` override. See UPGRADING.
+- Compare [v1.16.2...v1.17.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.16.2...v1.17.0).
+
 ## [1.16.2] - 2026-12-24
 
 ### Fixed

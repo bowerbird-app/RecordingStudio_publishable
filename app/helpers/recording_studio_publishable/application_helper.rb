@@ -2,6 +2,7 @@
 
 require_relative "seo_helper"
 require_relative "head_tags_helper"
+require_relative "hydrate_helper"
 
 module RecordingStudioPublishable
   module ApplicationHelper
@@ -9,6 +10,7 @@ module RecordingStudioPublishable
     include ShareHelper
     include SeoHelper
     include HeadTagsHelper
+    include HydrateHelper
 
     def render_publishable_status_badge(publishable)
       render RecordingStudioPublishable::StatusBadge::Component.new(publishable: publishable)

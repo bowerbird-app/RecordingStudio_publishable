@@ -340,4 +340,41 @@ class ConfigurationTest < Minitest::Test
     end
     assert_includes error.message, "neon"
   end
+
+  def test_edge_cache_signed_in_shell_defaults_to_false
+    configuration = RecordingStudioPublishable::Configuration.new
+
+    refute configuration.edge_cache_signed_in_shell?
+    configuration.edge_cache_signed_in_shell = true
+    assert configuration.edge_cache_signed_in_shell?
+    error = assert_raises(ArgumentError) { configuration.edge_cache_signed_in_shell = "yes" }
+    assert_includes error.message, "true or false"
+  end
+
+  def test_viewer_hint_cookie_name_defaults_and_rejects_blank
+    configuration = RecordingStudioPublishable::Configuration.new
+
+    assert_equal "rs_signed_in", configuration.viewer_hint_cookie_name
+    configuration.viewer_hint_cookie_name = "fi_logged_in"
+    assert_equal "fi_logged_in", configuration.viewer_hint_cookie_name
+    assert_raises(ArgumentError) { configuration.viewer_hint_cookie_name = "  " }
+  end
+
+  def test_register_viewer_fragment_and_reload_origin
+    configuration = RecordingStudioPublishable::Configuration.new
+    fragment = ->(**) { "<p>Hi</p>" }
+    reload_check = ->(**) { true }
+
+    configuration.register_viewer_fragment("account_nav", fragment)
+    configuration.register_viewer_reload_origin(reload_check)
+
+    assert_equal fragment, configuration.viewer_fragment_providers["account_nav"]
+    assert_equal [reload_check], configuration.viewer_reload_origin_checks.values
+    configuration.register_viewer_reload_origin(reload_check, name: "embargo")
+    configuration.register_viewer_reload_origin(reload_check, name: "embargo")
+    assert_equal reload_check, configuration.viewer_reload_origin_checks["embargo"]
+    assert_equal 2, configuration.viewer_reload_origin_checks.size
+    assert_raises(ArgumentError) { configuration.register_viewer_fragment(" ", fragment) }
+    assert_raises(ArgumentError) { configuration.register_viewer_fragment("nav", nil) }
+  end
 end

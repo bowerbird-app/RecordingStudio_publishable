@@ -5,6 +5,7 @@ require_relative "../../app/helpers/recording_studio_publishable/share_helper"
 require_relative "../../app/helpers/recording_studio_publishable/http_cache_helper"
 require_relative "../../app/helpers/recording_studio_publishable/seo_helper"
 require_relative "../../app/helpers/recording_studio_publishable/head_tags_helper"
+require_relative "../../app/helpers/recording_studio_publishable/hydrate_helper"
 
 module RecordingStudioPublishable
   class Engine < ::Rails::Engine
@@ -18,6 +19,7 @@ module RecordingStudioPublishable
         include RecordingStudioPublishable::HttpCacheHelper
         include RecordingStudioPublishable::SeoHelper
         include RecordingStudioPublishable::HeadTagsHelper
+        include RecordingStudioPublishable::HydrateHelper
       end
     end
 
@@ -26,6 +28,10 @@ module RecordingStudioPublishable
         ActionDispatch::Cookies,
         RecordingStudioPublishable::HttpCache::Commit
       )
+    end
+
+    initializer "recording_studio_publishable.viewer_cache_headers" do |app|
+      insert_viewer_cache_headers(app)
     end
 
     initializer "recording_studio_publishable.saved_html" do
@@ -93,6 +99,13 @@ module RecordingStudioPublishable
     end
 
     private
+
+    def insert_viewer_cache_headers(app)
+      app.middleware.insert_before(
+        ActionDispatch::ShowExceptions,
+        RecordingStudioPublishable::ViewerCacheHeaders
+      )
+    end
 
     def register_publishable_recordable_type
       return unless publishable_parent_types_registered?
