@@ -18,6 +18,6 @@ Configuration notes:
 - `config.layout` controls the engine layout globally.
 - `config.register_public_renderer("Page", controller: "pages", action: :show)` overrides the default `Page -> pages#show` public rendering convention.
 - A recordable can opt into a shared cache of its live public show with `publishable_http_cache(request)`. See the README. The hook can read `Current.actor`. A public policy strips `Set-Cookie`. Skip host filters that change the HTML per visitor in the host's own setup.
-- CDN `Cache-Control` and `Cache-Tag` stay off until RecordingStudioCache `edge_cache.enabled` is true. Publish, unpublish, and revise already purge. Trash, restore, and a parent body edit do not. Call `recording.purge_publishable_edge_cache!` after those changes.
+- CDN `Cache-Control` and `Cache-Tag` stay off until RecordingStudioCache `edge_cache.enabled` is true. Publish, unpublish, revise, and hard delete of a published recording already purge. Trash, restore, and a parent body edit do not. Call `recording.purge_publishable_edge_cache!` after those changes.
 - `edge_cache_signed_in_shell` stays false until a host opts in. Then public GET/HEAD pages render the anonymous shell, and signed-in chrome hydrates from `/publishable_viewer/:uuid`. See the README.
 - The same recordable can save that anonymous HTML with `publishable_saved_html`. Call `rebuild_saved_html!` after a body edit. RecordingStudioCache must be loaded. See the README.

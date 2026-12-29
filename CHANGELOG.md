@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.17.1] - 2026-12-29
+
+### Fixed
+- Hard-deleting a published recording now purges its public edge-cache path. Publishable rows are immutable, so destroy runs on the publishable child recording. The gem captures `/published/<uuid>/<slug>` (or the type's public path) before that recording is destroyed and calls the existing EdgeCache purge. RecordingStudioCache waits for commit and drops the purge on rollback. Draft and unpublished publishables stay uncached as public pages, so their hard delete purges nothing.
+
+### Upgrade notes
+- Bump to `1.17.1`. No migration. Hosts that hard-delete a published recording with `recording.destroy!` now emit one purge payload for the former public path. Trash, restore, and a parent body edit still need `recording.purge_publishable_edge_cache!`. See UPGRADING.
+- Compare [v1.17.0...v1.17.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.17.0...v1.17.1).
+
 ## [1.17.0] - 2026-12-29
 
 ### Added

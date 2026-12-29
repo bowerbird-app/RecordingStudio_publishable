@@ -1,5 +1,17 @@
 # Upgrading
 
+## 1.17.1 — Hard delete purges the public edge-cache path
+
+Install `recording_studio_publishable` 1.17.1. No migration.
+
+Hard-deleting a published recording now purges its public URL. Publishable rows stay immutable, so `publishable.destroy` still raises. Destroy the publishable child recording first (`dependent: :restrict_with_error` blocks parent destroy while children remain). Before that child recording is destroyed, Publishable rebuilds the current slug path with `EdgeCachePaths` and calls `RecordingStudioCache::EdgeCache.purge`. The cache gem dispatches after commit and drops the payload on rollback.
+
+Draft and unpublished publishables are not public cache entries. Hard-deleting those recordings purges nothing. Unpublish already purged the live path.
+
+Trashable purge uses the same `recording.destroy!` path, so a published recording that is trashed and later purged also drops the public URL. `delete_all` on recordings or publishable rows skips callbacks and does not purge. Call `recording.purge_publishable_edge_cache!` before a SQL delete.
+
+Compare [v1.17.0...v1.17.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.17.0...v1.17.1).
+
 ## 1.17.0 — Opt-in anonymous shell and private viewer hydration
 
 Install `recording_studio_publishable` 1.17.0. No migration.
