@@ -14,6 +14,8 @@ module RecordingStudioPublishable
             .distinct
       }
       after_find :note_publishable_read
+      before_destroy :remember_publishable_edge_cache_hard_delete
+      after_destroy :purge_publishable_edge_cache_hard_delete
     end
 
     def reload(...)
@@ -120,6 +122,14 @@ module RecordingStudioPublishable
         public_path: public_path,
         previous_public_path: previous_public_path
       )
+    end
+
+    def remember_publishable_edge_cache_hard_delete
+      RecordingStudioPublishable::EdgeCacheHardDelete.remember_from_recording(self)
+    end
+
+    def purge_publishable_edge_cache_hard_delete
+      RecordingStudioPublishable::EdgeCacheHardDelete.purge_remembered(self)
     end
   end
 end
