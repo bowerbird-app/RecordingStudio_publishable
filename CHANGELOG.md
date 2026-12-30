@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-30
+
+### Changed
+- **BREAKING:** The gem depends on `recording_studio_cache` `~> 0.10`. Development and dummy Gemfiles pin tag `v0.10.0`. Purge adapters receive `call(batch)`, where `batch` is `{ tags:, purges: }` and each purge keeps `recording_id`, `public_path`, `tags`, `reason`, and `event`.
+- A single-recording purge no longer sends the root tag. The root tag stays on `Cache-Tag` headers. A root-wide purge with `scope: :root` still sends the root tag.
+- `RecordingStudioPublishable.purge_edge_cache!` and `recording.purge_publishable_edge_cache!` accept `scope: :root` and forward it to `RecordingStudioCache::EdgeCache.purge`. Publishable still calls `purge`. It does not enable `EdgeCache.batch`, `BatchMiddleware`, or `BatchJob`.
+
+### Upgrade notes
+- Bump to `1.18.0`. No migration. Hosts need cache `0.10` and a batch-aware adapter. An adapter that still reads `payload[:recording_id]` or `payload[:public_path]` receives a Hash batch and those top-level keys are missing. Read coalesced tags from `batch[:tags]` and per-entry fields from `batch[:purges]`. Pass `scope: :root` when a workspace-wide change must evict the root tag. See UPGRADING.
+- Compare [v1.17.2...v1.18.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.17.2...v1.18.0).
+
 ## [1.17.2] - 2026-12-30
 
 ### Fixed

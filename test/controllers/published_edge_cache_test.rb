@@ -174,9 +174,23 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
     assert_equal expected_public_path(article), payload[:public_path]
     assert_includes payload[:tags], "presskit"
     assert_includes payload[:tags], "rsc:rec:#{parent.id}"
-    assert_includes payload[:tags], "rsc:root:#{article.fetch(:root).id}"
+    refute_includes payload[:tags], "rsc:root:#{article.fetch(:root).id}"
     assert_equal "manual", payload[:reason]
     assert_equal "revised", payload[:event]
+  end
+
+  test "root-wide purge with scope root includes the root tag" do
+    article = publish_article("Root purge", slug: "root-purge")
+    enable_edge_cache!
+    parent = article.fetch(:parent)
+    root_tag = "rsc:root:#{article.fetch(:root).id}"
+
+    payload = parent.purge_publishable_edge_cache!(reason: "workspace", event: "revised", scope: :root)
+
+    assert_equal parent.id.to_s, payload[:recording_id]
+    assert_includes payload[:tags], "rsc:rec:#{parent.id}"
+    assert_includes payload[:tags], root_tag
+    assert_equal "workspace", payload[:reason]
   end
 
   test "recording helper purges through the same path" do
@@ -384,7 +398,7 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
     payloads = @purge_payloads
     RecordingStudioCache.configure do |config|
       config.edge_cache.enabled = true
-      config.edge_cache.purge_adapter = ->(payload) { payloads << payload }
+      config.edge_cache.purge_adapter = ->(batch) { payloads << batch }
     end
   end
 
@@ -544,7 +558,7 @@ class PublishedEdgeCacheTrashPurgeTest < ActionDispatch::IntegrationTest
     payloads = @purge_payloads
     RecordingStudioCache.configure do |config|
       config.edge_cache.enabled = true
-      config.edge_cache.purge_adapter = ->(payload) { payloads << payload }
+      config.edge_cache.purge_adapter = ->(batch) { payloads << batch }
     end
     former_path = expected_public_path(article)
     parent = article.fetch(:parent)
@@ -560,15 +574,19 @@ class PublishedEdgeCacheTrashPurgeTest < ActionDispatch::IntegrationTest
     assert_nil parent.publishable_child_recording
 
     parent.purge_publishable_edge_cache!(reason: "trash", event: "trashed")
-    payload = @purge_payloads.last
+    batch = @purge_payloads.last
 
-    refute_nil payload
-    assert_equal former_path, payload[:public_path]
-    refute_nil payload[:public_path]
-    assert_equal "trash", payload[:reason]
-    assert_equal "trashed", payload[:event]
-    assert_equal parent.id.to_s, payload[:recording_id]
-    assert payload.key?(:tags)
+    refute_nil batch
+    purge = batch.fetch(:purges).last
+    refute_nil purge
+    assert_equal former_path, purge[:public_path]
+    refute_nil purge[:public_path]
+    assert_equal "trash", purge[:reason]
+    assert_equal "trashed", purge[:event]
+    assert_equal parent.id.to_s, purge[:recording_id]
+    assert purge.key?(:tags)
+    assert_includes batch.fetch(:tags), "rsc:rec:#{parent.id}"
+    refute_includes batch.fetch(:tags), "rsc:root:#{article.fetch(:root).id}"
   end
 
   private

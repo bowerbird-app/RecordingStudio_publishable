@@ -1,5 +1,31 @@
 # Upgrading
 
+## 1.18.0 — Cache 0.10 purge batch contract
+
+Install `recording_studio_publishable` 1.18.0. No migration.
+
+This release is breaking for hosts. Upgrade `recording_studio_cache` to `~> 0.10` first. Development and dummy Gemfiles pin tag `v0.10.0`.
+
+A host purge adapter must be batch-aware and implement `call(batch)`. `batch` is `{ tags:, purges: }`. Each purge entry keeps `recording_id`, `public_path`, `tags`, `reason`, and `event`. An adapter that still reads `payload[:recording_id]` or `payload[:public_path]` receives a Hash batch and those top-level keys are missing. Update the adapter before relying on purge. Subscribers of `purge_edge.recording_studio_cache` also get one payload per batch.
+
+A purge for one recording sends that recording tag and any explicit tags. It does not send the root tag. The root tag stays on `Cache-Tag` headers. Call `recording.purge_publishable_edge_cache!(scope: :root)` or `RecordingStudioPublishable.purge_edge_cache!(..., scope: :root)` when the whole workspace must leave the CDN. Publishable forwards `scope: :root` to `RecordingStudioCache::EdgeCache.purge`.
+
+Publishable keeps calling `purge`. Hosts that want one adapter call per request or job enable cache `BatchMiddleware` and `BatchJob` themselves. Featured In turns that batching on.
+
+```ruby
+# 1.17 adapter
+def call(payload)
+  CloudflarePurgeJob.perform_later(payload)
+end
+
+# 1.18 adapter
+def call(batch)
+  CloudflarePurgeJob.perform_later(tags: batch.fetch(:tags), purges: batch.fetch(:purges))
+end
+```
+
+Compare [v1.17.2...v1.18.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.17.2...v1.18.0).
+
 ## 1.17.2 — Anonymous shell stays on the default locale
 
 Install `recording_studio_publishable` 1.17.2. No migration.
