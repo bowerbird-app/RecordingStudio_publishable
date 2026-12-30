@@ -15,6 +15,8 @@ class RecordingStudioPublishableTest < Minitest::Test
     assert_includes changelog, "Bump to `1.17.2`."
     assert_includes changelog, "compare/v1.17.1...v1.17.2"
     assert_includes changelog, "anonymous published HTML shell always renders"
+    assert_includes changelog, "should run `rebuild_saved_html!` after upgrading"
+    assert_includes upgrading, "should run `rebuild_saved_html!` after upgrading"
     assert_includes upgrading, "## 1.17.1"
     assert_includes changelog, "## [1.17.1]"
     assert_includes changelog, "Bump to `1.17.1`."

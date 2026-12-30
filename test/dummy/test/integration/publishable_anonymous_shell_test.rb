@@ -3,6 +3,20 @@
 require "test_helper"
 require "securerandom"
 
+unless defined?(ViewerProfileLocale)
+  module ViewerProfileLocale
+    def self.locales
+      @locales ||= {}
+    end
+
+    def locale
+      ViewerProfileLocale.locales[id]
+    end
+  end
+end
+
+User.include(ViewerProfileLocale) unless User < ViewerProfileLocale
+
 class PublishableAnonymousShellDummyTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
 
@@ -17,6 +31,7 @@ class PublishableAnonymousShellDummyTest < ActionDispatch::IntegrationTest
   teardown do
     RecordingStudioPublishable.configuration.edge_cache_signed_in_shell = @previous_shell
     RecordingStudioCache.reset_configuration!
+    ViewerProfileLocale.locales.clear
   end
 
   test "dummy mount exposes the viewer route outside published" do
@@ -112,15 +127,45 @@ class PublishableAnonymousShellDummyTest < ActionDispatch::IntegrationTest
   end
 
   def with_profile_locale(user, locale)
-    preference = RecordingStudioInternationalization.send(:const_get, :Preference)
-    original = preference.method(:profile)
-    preference.define_singleton_method(:profile) do |candidate|
-      next locale if candidate.present? && candidate.id == user.id
-
-      original.call(candidate)
-    end
+    previous = ViewerProfileLocale.locales[user.id]
+    ViewerProfileLocale.locales[user.id] = locale
+    installed = install_missing_users_profile_api?
     yield
   ensure
-    preference.define_singleton_method(:profile, original) if preference && original
+    if previous
+      ViewerProfileLocale.locales[user.id] = previous
+    else
+      ViewerProfileLocale.locales.delete(user.id)
+    end
+    remove_users_profile_api! if installed
+  end
+
+  def install_missing_users_profile_api?
+    return false if users_profile_api?
+
+    Object.const_set(:RecordingStudioUser, Module.new) unless defined?(RecordingStudioUser)
+    RecordingStudioUser.define_singleton_method(:config) do
+      @config ||= Struct.new(:additional_profile_attributes).new([:locale])
+    end
+    RecordingStudioUser.define_singleton_method(:profile_for) do |candidate|
+      locale = candidate.locale if candidate.respond_to?(:locale)
+      next if locale.blank?
+
+      Struct.new(:additional_profile_attributes).new({ "locale" => locale.to_s })
+    end
+    RecordingStudioUser.define_singleton_method(:record_profile!) { |*| nil }
+    true
+  end
+
+  def users_profile_api?
+    defined?(RecordingStudioUser) &&
+      RecordingStudioUser.respond_to?(:profile_for) &&
+      RecordingStudioUser.respond_to?(:record_profile!) &&
+      RecordingStudioUser.respond_to?(:config) &&
+      RecordingStudioUser.config.additional_profile_attributes.include?(:locale)
+  end
+
+  def remove_users_profile_api!
+    Object.send(:remove_const, :RecordingStudioUser) if defined?(RecordingStudioUser)
   end
 end

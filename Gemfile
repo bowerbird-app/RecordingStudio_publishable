@@ -34,6 +34,10 @@ gem "recording_studio_moveable", "~> 6.1", github: "bowerbird-app/RecordingStudi
                                            require: false
 gem "recording_studio_root_switchable", "~> 0.17",
     github: "bowerbird-app/RecordingStudio_root_switchable", tag: "v0.17.0"
+# Engine tests boot the dummy from this bundle. Locale cookie bypass renders
+# html lang from Internationalization, the same gem the dummy Gemfile pins.
+gem "recording_studio_internationalization",
+    github: "bowerbird-app/RecordingStudio_Internationalization", tag: "v0.3.1"
 gem "recording_studio_trashable", "~> 1.3", github: "bowerbird-app/RecordingStudio_trashable",
                                             tag: "v1.3.0", require: false
 

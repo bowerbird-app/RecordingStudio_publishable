@@ -643,7 +643,7 @@ When the flag is true, a public published GET or HEAD renders the canonical anon
 
 The shell stays off, and the response stays `Cache-Control: private, no-store`, when `?_origin=1` is present, when the `recording_studio_locale` cookie is present, when the request is not GET or HEAD, or when the page is private, draft, unpublished, grant-gated, or missing.
 
-While the shell is on, the published HTML is always `I18n.default_locale`. Accept-Language, country, and a signed-in profile locale do not change that cached document.
+While the shell is on, the published HTML is always `I18n.default_locale`. Accept-Language, country, and a signed-in profile locale do not change that cached document. After upgrading to 1.17.2, a host that also uses `publishable_saved_html` should run `rebuild_saved_html!` so a previously saved non-default-locale shell is not served again.
 
 Signed-in chrome comes back from `GET /publishable_viewer/:uuid`. That path never starts with `/published/`, so a CDN rule on `/published/` cannot store it. The endpoint uses the normal Rails session, always sends `Cache-Control: private, no-store` and `Vary: Cookie` (including error responses), and returns:
 
