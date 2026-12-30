@@ -38,6 +38,14 @@ module RecordingStudioPublishable
       publishable_anonymous_shell?
     end
 
+    # Edge-cached anonymous HTML must be one default-locale document for every
+    # visitor. Internationalization treats this as the explicit locale signal.
+    def recording_studio_explicit_locale
+      return I18n.default_locale if publishable_anonymous_shell?
+
+      super if defined?(super)
+    end
+
     private
 
     def prepare_anonymous_shell

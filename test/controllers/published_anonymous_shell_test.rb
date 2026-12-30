@@ -18,6 +18,20 @@ end
 HomeController.prepend(FlashPlantProbe)
 HomeController.before_action :plant_publishable_shell_flash
 
+unless defined?(ViewerProfileLocale)
+  module ViewerProfileLocale
+    def self.locales
+      @locales ||= {}
+    end
+
+    def locale
+      ViewerProfileLocale.locales[id]
+    end
+  end
+end
+
+User.include(ViewerProfileLocale) unless User < ViewerProfileLocale
+
 module InnerRendererShellProbe
   def show
     return super unless Thread.current[:publishable_inner_shell_probe]
@@ -54,6 +68,7 @@ class PublishedAnonymousShellTest < ActionDispatch::IntegrationTest
   teardown do
     RecordingStudioPublishable.configuration.edge_cache_signed_in_shell = @previous_shell
     RecordingStudioCache.reset_configuration!
+    ViewerProfileLocale.locales.clear
     Thread.current[:publishable_inner_shell_probe] = nil
     Thread.current[:publishable_inner_user] = nil
     Thread.current[:publishable_inner_actor_after] = nil
@@ -184,6 +199,21 @@ class PublishedAnonymousShellTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_no_store
     assert_predicate cache_tag, :blank?
+    assert_select "html[lang='fr']"
+  end
+
+  test "anonymous shell renders the default locale despite Accept-Language and a signed-in profile" do
+    article = publish_article("Shell default locale", slug: "shell-default-locale")
+    enable_shell!
+    user = sign_in_editor
+
+    with_profile_locale(user, "fr") do
+      get article_path(article), headers: { "Accept-Language" => "fr-FR,fr;q=0.9" }
+    end
+
+    assert_response :success
+    assert_select "html[lang='en']"
+    refute_select "html[lang='fr']"
   end
 
   test "private unpublished and missing pages stay no-store when the shell is on" do
@@ -334,6 +364,49 @@ class PublishedAnonymousShellTest < ActionDispatch::IntegrationTest
     )
     sign_in user
     user
+  end
+
+  def with_profile_locale(user, locale)
+    previous = ViewerProfileLocale.locales[user.id]
+    ViewerProfileLocale.locales[user.id] = locale
+    installed = install_missing_users_profile_api?
+    yield
+  ensure
+    if previous
+      ViewerProfileLocale.locales[user.id] = previous
+    else
+      ViewerProfileLocale.locales.delete(user.id)
+    end
+    remove_users_profile_api! if installed
+  end
+
+  def install_missing_users_profile_api?
+    return false if users_profile_api?
+
+    Object.const_set(:RecordingStudioUser, Module.new) unless defined?(RecordingStudioUser)
+    RecordingStudioUser.define_singleton_method(:config) do
+      @config ||= Struct.new(:additional_profile_attributes).new([:locale])
+    end
+    RecordingStudioUser.define_singleton_method(:profile_for) do |candidate|
+      locale = candidate.locale if candidate.respond_to?(:locale)
+      next if locale.blank?
+
+      Struct.new(:additional_profile_attributes).new({ "locale" => locale.to_s })
+    end
+    RecordingStudioUser.define_singleton_method(:record_profile!) { |*| nil }
+    true
+  end
+
+  def users_profile_api?
+    defined?(RecordingStudioUser) &&
+      RecordingStudioUser.respond_to?(:profile_for) &&
+      RecordingStudioUser.respond_to?(:record_profile!) &&
+      RecordingStudioUser.respond_to?(:config) &&
+      RecordingStudioUser.config.additional_profile_attributes.include?(:locale)
+  end
+
+  def remove_users_profile_api!
+    Object.send(:remove_const, :RecordingStudioUser) if defined?(RecordingStudioUser)
   end
 
   def session_flash_notice

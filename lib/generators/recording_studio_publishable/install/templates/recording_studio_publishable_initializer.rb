@@ -73,7 +73,8 @@ RecordingStudioPublishable.configure do |config|
   #
   # Phase 2 anonymous shell stays off until this is true. Then a public
   # GET/HEAD renders as a signed-out visitor, even with session cookies.
-  # ?_origin=1 and the recording_studio_locale cookie stay private.
+  # That shell always uses I18n.default_locale. ?_origin=1 and the
+  # recording_studio_locale cookie stay private and keep the viewer's locale.
   # Hydration reads GET /publishable_viewer/:uuid when the hint cookie is
   # present. Default cookie name is rs_signed_in.
   # Host request_actor / request_root hooks must return nil when

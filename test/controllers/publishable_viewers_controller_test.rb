@@ -25,11 +25,13 @@ class PublishableViewersControllerTest < ActionDispatch::IntegrationTest
   TEST_PASSWORD = "PublishableViewerPassword!2026"
 
   setup do
+    @previous_shell = RecordingStudioPublishable.configuration.edge_cache_signed_in_shell
     RecordingStudioPublishable.configuration.viewer_fragment_providers.clear
     RecordingStudioPublishable.configuration.viewer_reload_origin_checks.clear
   end
 
   teardown do
+    RecordingStudioPublishable.configuration.edge_cache_signed_in_shell = @previous_shell
     RecordingStudioPublishable.configuration.viewer_fragment_providers.clear
     RecordingStudioPublishable.configuration.viewer_reload_origin_checks.clear
     ViewerProfileLocale.locales.clear
@@ -96,11 +98,12 @@ class PublishableViewersControllerTest < ActionDispatch::IntegrationTest
 
   test "profile locale without a locale cookie asks the shell to reload origin" do
     article = publish_article("Viewer profile locale", slug: "viewer-profile-locale")
+    enable_shell!
     user = sign_in_editor
     ViewerProfileLocale.locales[user.id] = "fr"
 
     get "/publishable_viewer/#{article.fetch(:publishable).id}",
-        headers: { "Accept" => "application/json" }
+        headers: { "Accept" => "application/json", "Accept-Language" => "fr-FR,fr;q=0.9" }
 
     assert_response :success
     body = JSON.parse(response.body)
@@ -111,11 +114,12 @@ class PublishableViewersControllerTest < ActionDispatch::IntegrationTest
 
   test "default profile locale does not force an origin reload" do
     article = publish_article("Viewer default locale", slug: "viewer-default-locale")
+    enable_shell!
     user = sign_in_editor
     ViewerProfileLocale.locales[user.id] = "en"
 
     get "/publishable_viewer/#{article.fetch(:publishable).id}",
-        headers: { "Accept" => "application/json" }
+        headers: { "Accept" => "application/json", "Accept-Language" => "fr-FR,fr;q=0.9" }
 
     assert_response :success
     assert_equal false, JSON.parse(response.body)["reload_origin"]
@@ -148,6 +152,10 @@ class PublishableViewersControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def enable_shell!
+    RecordingStudioPublishable.configuration.edge_cache_signed_in_shell = true
+  end
 
   def publish_article(title, slug:)
     article = draft_article(title, slug: slug)

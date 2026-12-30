@@ -643,6 +643,8 @@ When the flag is true, a public published GET or HEAD renders the canonical anon
 
 The shell stays off, and the response stays `Cache-Control: private, no-store`, when `?_origin=1` is present, when the `recording_studio_locale` cookie is present, when the request is not GET or HEAD, or when the page is private, draft, unpublished, grant-gated, or missing.
 
+While the shell is on, the published HTML is always `I18n.default_locale`. Accept-Language, country, and a signed-in profile locale do not change that cached document. After upgrading to 1.17.2, a host that also uses `publishable_saved_html` should run `rebuild_saved_html!` so a previously saved non-default-locale shell is not served again.
+
 Signed-in chrome comes back from `GET /publishable_viewer/:uuid`. That path never starts with `/published/`, so a CDN rule on `/published/` cannot store it. The endpoint uses the normal Rails session, always sends `Cache-Control: private, no-store` and `Vary: Cookie` (including error responses), and returns:
 
 ```json
@@ -672,7 +674,7 @@ end
 
 `publishable_hydrate_root` mounts the `publishable-hydrate` Stimulus controller. `publishable_hydrate_slot("account_nav")` marks a region with `data-publishable-hydrate-slot`. The controller reads `viewer_hint_cookie_name` (default `rs_signed_in`). No hint cookie means no hydration request. A stale hint is cleared when the endpoint reports signed out. `reload_origin: true` adds `_origin=1` unless that param is already present. CSRF meta tags are written from `csrf_token`, then matching slots are swapped with the fragment HTML.
 
-The host sets the hint cookie on sign-in. Featured In can set the name to `fi_logged_in`. Press kits, press centers, and followable register their own slots. A host that overrides `app/views/recording_studio/_default_layout_body_end.html.erb`, including Featured In, must keep `<%= publishable_hydrate_root if respond_to?(:publishable_hydrate_root) %>`. A profile locale that the anonymous shell did not use makes the viewer payload return `reload_origin: true` when the locale cookie is absent.
+The host sets the hint cookie on sign-in. Featured In can set the name to `fi_logged_in`. Press kits, press centers, and followable register their own slots. A host that overrides `app/views/recording_studio/_default_layout_body_end.html.erb`, including Featured In, must keep `<%= publishable_hydrate_root if respond_to?(:publishable_hydrate_root) %>`. The anonymous shell always uses the default locale, so a signed-in profile locale that is not the default makes the viewer payload return `reload_origin: true` when the locale cookie is absent. The origin reload then renders in that viewer's locale.
 
 ## Saved HTML
 

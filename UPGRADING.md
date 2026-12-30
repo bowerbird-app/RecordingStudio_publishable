@@ -1,5 +1,17 @@
 # Upgrading
 
+## 1.17.2 — Anonymous shell stays on the default locale
+
+Install `recording_studio_publishable` 1.17.2. No migration.
+
+When `edge_cache_signed_in_shell` is on, a cacheable public GET or HEAD renders the anonymous HTML shell in `I18n.default_locale`. The request's Accept-Language, country, and a signed-in profile locale do not change that document, so a CDN can store one shell. `?_origin=1` and the `recording_studio_locale` cookie still skip the shell and render in the viewer's locale.
+
+`GET /publishable_viewer/:uuid` compares the signed-in profile locale with that default shell locale. A non-default profile locale, with no `recording_studio_locale` cookie, returns `reload_origin: true`. The hydration controller then reloads with `_origin=1`. A profile locale that already matches the default does not reload from locale alone.
+
+Hosts that use `publishable_saved_html` with `edge_cache_signed_in_shell` on should run `rebuild_saved_html!` after upgrading. The saved-HTML cache key has no locale or publishable version, so a non-default-locale shell saved before 1.17.2 can keep being served until that rebuild.
+
+Compare [v1.17.1...v1.17.2](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.17.1...v1.17.2).
+
 ## 1.17.1 — Hard delete purges the public edge-cache path
 
 Install `recording_studio_publishable` 1.17.1. No migration.

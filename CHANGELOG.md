@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.17.2] - 2026-12-30
+
+### Fixed
+- When `edge_cache_signed_in_shell` is on, the anonymous published HTML shell always renders in `I18n.default_locale`. Accept-Language, country, and a signed-in profile locale no longer change that cached document. `?_origin=1` and the `recording_studio_locale` cookie still skip the shell and keep the viewer's locale.
+- `GET /publishable_viewer/:uuid` treats the shell locale as the default locale while the shell flag is on. A signed-in viewer whose profile locale is not the default gets `reload_origin: true` and the client reloads with `?_origin=1`. A default-locale profile does not reload from locale alone.
+
+### Upgrade notes
+- Bump to `1.17.2`. No migration. Hosts with `edge_cache_signed_in_shell` on should expect one default-locale cached shell. Signed-in viewers whose profile locale is not the default reload origin for their language. Hosts that use `publishable_saved_html` with the shell on should run `rebuild_saved_html!` after upgrading, because a non-default-locale shell saved before 1.17.2 can keep being served. See UPGRADING.
+- Compare [v1.17.1...v1.17.2](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.17.1...v1.17.2).
+
 ## [1.17.1] - 2026-12-29
 
 ### Fixed
