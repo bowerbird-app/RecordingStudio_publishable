@@ -25,7 +25,7 @@ class PublishableHardDeleteEdgeCacheDummyTest < ActiveSupport::TestCase
     purge_payloads = []
     RecordingStudioCache.configure do |config|
       config.edge_cache.enabled = true
-      config.edge_cache.purge_adapter = ->(payload) { purge_payloads << payload }
+      config.edge_cache.purge_adapter = ->(batch) { purge_payloads << batch }
     end
     child = article.fetch(:publishable)
     parent = article.fetch(:parent)
@@ -38,11 +38,14 @@ class PublishableHardDeleteEdgeCacheDummyTest < ActiveSupport::TestCase
     child.destroy!
     parent.destroy!
 
-    matching = purge_payloads.select { |payload| payload[:public_path] == live_path }
+    matching = purge_payloads.flat_map { |batch| batch.fetch(:purges) }.select { |purge| purge[:public_path] == live_path }
     assert_equal 1, matching.size
+    batch = purge_payloads.find { |entry| entry.fetch(:purges).any? { |purge| purge[:public_path] == live_path } }
     assert_equal "destroy", matching.first[:reason]
     assert_equal "destroyed", matching.first[:event]
     assert_equal parent.id.to_s, matching.first[:recording_id]
+    assert_includes batch.fetch(:tags), "rsc:rec:#{parent.id}"
+    refute_includes batch.fetch(:tags), "rsc:root:#{article.fetch(:root).id}"
   end
 
   def publish_article(title, slug:)

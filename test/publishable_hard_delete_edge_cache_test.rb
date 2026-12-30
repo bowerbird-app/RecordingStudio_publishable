@@ -35,13 +35,16 @@ class PublishableHardDeleteEdgeCacheTest < ActiveSupport::TestCase
     child.destroy!
     parent.destroy!
 
-    matching = @purge_payloads.select { |payload| payload[:public_path] == public_path }
+    matching = adapter_purges.select { |purge| purge[:public_path] == public_path }
     assert_equal 1, matching.size
-    payload = matching.first
-    assert_equal public_path, payload[:public_path]
-    assert_equal "destroy", payload[:reason]
-    assert_equal "destroyed", payload[:event]
-    assert_equal parent.id.to_s, payload[:recording_id]
+    purge = matching.first
+    batch = matching_batch(public_path)
+    assert_equal public_path, purge[:public_path]
+    assert_equal "destroy", purge[:reason]
+    assert_equal "destroyed", purge[:event]
+    assert_equal parent.id.to_s, purge[:recording_id]
+    assert_includes batch.fetch(:tags), "rsc:rec:#{parent.id}"
+    refute_includes batch.fetch(:tags), "rsc:root:#{article.fetch(:root).id}"
     assert_nil RecordingStudio::Recording.find_by(id: child.id)
     assert_nil RecordingStudio::Recording.find_by(id: parent.id)
   end
@@ -88,12 +91,15 @@ class PublishableHardDeleteEdgeCacheTest < ActiveSupport::TestCase
 
     parent.recording_studio_trashable_purge!
 
-    matching = @purge_payloads.select { |payload| payload[:public_path] == public_path }
+    matching = adapter_purges.select { |purge| purge[:public_path] == public_path }
     assert_equal 1, matching.size
+    batch = matching_batch(public_path)
     assert_equal public_path, matching.first[:public_path]
     assert_equal "destroy", matching.first[:reason]
     assert_equal "destroyed", matching.first[:event]
     assert_equal parent.id.to_s, matching.first[:recording_id]
+    assert_includes batch.fetch(:tags), "rsc:rec:#{parent.id}"
+    refute_includes batch.fetch(:tags), "rsc:root:#{article.fetch(:root).id}"
     assert_nil RecordingStudio::Recording.find_by(id: child.id)
     assert_nil RecordingStudio::Recording.find_by(id: parent.id)
   end
@@ -139,7 +145,7 @@ class PublishableHardDeleteEdgeCacheTest < ActiveSupport::TestCase
     payloads = @purge_payloads
     RecordingStudioCache.configure do |config|
       config.edge_cache.enabled = true
-      config.edge_cache.purge_adapter = ->(payload) { payloads << payload }
+      config.edge_cache.purge_adapter = ->(batch) { payloads << batch }
     end
   end
 
@@ -166,5 +172,13 @@ class PublishableHardDeleteEdgeCacheTest < ActiveSupport::TestCase
       publishable: article.fetch(:publishable).recordable,
       parent_recordable_type: "Article"
     )
+  end
+
+  def adapter_purges
+    @purge_payloads.flat_map { |batch| batch.fetch(:purges) }
+  end
+
+  def matching_batch(public_path)
+    @purge_payloads.find { |batch| batch.fetch(:purges).any? { |purge| purge[:public_path] == public_path } }
   end
 end

@@ -33,7 +33,8 @@ module RecordingStudioPublishable
     def purge(reason: nil, event: nil, previous_public_path: nil, previous_slug: nil, **context)
       return unless dispatch?
 
-      resolved = resolve(**context)
+      scope = context.delete(:scope)
+      resolved = resolve(**context).merge(scope: scope)
       dispatch_paths(resolved, previous_public_path, previous_slug, reason, event)
     end
 
@@ -112,7 +113,7 @@ module RecordingStudioPublishable
       RecordingStudioCache::EdgeCache.purge(
         recording: resolved[:recording], recording_id: resolved[:recording_id],
         root_id: resolved[:root_id], public_path: path, tags: resolved[:tags],
-        reason: reason, event: event
+        reason: reason, event: event, scope: resolved[:scope]
       )
     end
 

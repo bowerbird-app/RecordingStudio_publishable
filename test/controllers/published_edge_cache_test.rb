@@ -174,7 +174,7 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
     assert_equal expected_public_path(article), payload[:public_path]
     assert_includes payload[:tags], "presskit"
     assert_includes payload[:tags], "rsc:rec:#{parent.id}"
-    assert_includes payload[:tags], "rsc:root:#{article.fetch(:root).id}"
+    refute_includes payload[:tags], "rsc:root:#{article.fetch(:root).id}"
     assert_equal "manual", payload[:reason]
     assert_equal "revised", payload[:event]
   end
@@ -384,7 +384,7 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
     payloads = @purge_payloads
     RecordingStudioCache.configure do |config|
       config.edge_cache.enabled = true
-      config.edge_cache.purge_adapter = ->(payload) { payloads << payload }
+      config.edge_cache.purge_adapter = ->(batch) { payloads << batch }
     end
   end
 
@@ -521,6 +521,58 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
   end
 end
 
+class PublishedEdgeCacheRootPurgeTest < ActionDispatch::IntegrationTest
+  # Cache-gem adapter dispatch waits for commit. This class stays off the test
+  # transaction so the root-wide purge assertion can read the adapter payload.
+  self.use_transactional_tests = false
+
+  setup do
+    @purge_payloads = []
+    RecordingStudioCache.reset_configuration!
+    TrashableFlow.snapshot_committed_data!
+  end
+
+  teardown do
+    RecordingStudioCache.reset_configuration!
+    TrashableFlow.clear_committed_data_since_snapshot!
+  end
+
+  test "root-wide purge with scope root includes the root tag" do
+    article = publish_article("Root purge", slug: "root-purge-#{SecureRandom.hex(4)}")
+    payloads = @purge_payloads
+    RecordingStudioCache.configure do |config|
+      config.edge_cache.enabled = true
+      config.edge_cache.purge_adapter = ->(batch) { payloads << batch }
+    end
+    parent = article.fetch(:parent)
+    root_tag = "rsc:root:#{article.fetch(:root).id}"
+
+    payload = parent.purge_publishable_edge_cache!(reason: "workspace", event: "revised", scope: :root)
+
+    assert_equal parent.id.to_s, payload[:recording_id]
+    assert_includes payload[:tags], "rsc:rec:#{parent.id}"
+    assert_includes payload[:tags], root_tag
+    assert_equal "workspace", payload[:reason]
+    refute_nil @purge_payloads.last
+    assert_includes @purge_payloads.last[:tags], root_tag
+  end
+
+  private
+
+  def publish_article(title, slug:)
+    root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Edge workspace #{slug}"))
+    parent = RecordingStudio::Recording.create!(
+      recordable: Article.create!(title: title),
+      parent_recording: root
+    )
+    publishable = RecordingStudioPublishable::Services::Publishables::Update.call(
+      parent_recording: parent,
+      attributes: { slug: slug, status: "published" }
+    ).value!
+    { root: root, parent: parent, publishable: publishable }
+  end
+end
+
 class PublishedEdgeCacheTrashPurgeTest < ActionDispatch::IntegrationTest
   # Cache-gem adapter dispatch waits for commit. This class stays off the test
   # transaction so the trash purge assertion can read the adapter payload.
@@ -544,7 +596,7 @@ class PublishedEdgeCacheTrashPurgeTest < ActionDispatch::IntegrationTest
     payloads = @purge_payloads
     RecordingStudioCache.configure do |config|
       config.edge_cache.enabled = true
-      config.edge_cache.purge_adapter = ->(payload) { payloads << payload }
+      config.edge_cache.purge_adapter = ->(batch) { payloads << batch }
     end
     former_path = expected_public_path(article)
     parent = article.fetch(:parent)
@@ -560,15 +612,19 @@ class PublishedEdgeCacheTrashPurgeTest < ActionDispatch::IntegrationTest
     assert_nil parent.publishable_child_recording
 
     parent.purge_publishable_edge_cache!(reason: "trash", event: "trashed")
-    payload = @purge_payloads.last
+    batch = @purge_payloads.last
 
-    refute_nil payload
-    assert_equal former_path, payload[:public_path]
-    refute_nil payload[:public_path]
-    assert_equal "trash", payload[:reason]
-    assert_equal "trashed", payload[:event]
-    assert_equal parent.id.to_s, payload[:recording_id]
-    assert payload.key?(:tags)
+    refute_nil batch
+    purge = batch.fetch(:purges).last
+    refute_nil purge
+    assert_equal former_path, purge[:public_path]
+    refute_nil purge[:public_path]
+    assert_equal "trash", purge[:reason]
+    assert_equal "trashed", purge[:event]
+    assert_equal parent.id.to_s, purge[:recording_id]
+    assert purge.key?(:tags)
+    assert_includes batch.fetch(:tags), "rsc:rec:#{parent.id}"
+    refute_includes batch.fetch(:tags), "rsc:root:#{article.fetch(:root).id}"
   end
 
   private

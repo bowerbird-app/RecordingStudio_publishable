@@ -62,7 +62,7 @@ class PublishableEdgeCacheDummyTest < ActionDispatch::IntegrationTest
     article = publish_article("Dummy purge paths", slug: "dummy-purge-paths")
     RecordingStudioCache.configure do |config|
       config.edge_cache.enabled = true
-      config.edge_cache.purge_adapter = ->(_payload) {}
+      config.edge_cache.purge_adapter = ->(_batch) {}
     end
     child = article.fetch(:publishable)
     parent = article.fetch(:parent)
@@ -192,7 +192,7 @@ class PublishableEdgeCacheDummyTrashTest < ActionDispatch::IntegrationTest
     purge_payloads = []
     RecordingStudioCache.configure do |config|
       config.edge_cache.enabled = true
-      config.edge_cache.purge_adapter = ->(payload) { purge_payloads << payload }
+      config.edge_cache.purge_adapter = ->(batch) { purge_payloads << batch }
     end
     child = article.fetch(:publishable)
     parent = article.fetch(:parent)
@@ -209,13 +209,25 @@ class PublishableEdgeCacheDummyTrashTest < ActionDispatch::IntegrationTest
     assert_equal parent.trashed_at.to_i, child.trashed_at.to_i
 
     parent.purge_publishable_edge_cache!(reason: "trash", event: "trashed")
-    trash_payload = purge_payloads.last
+    trash_batch = purge_payloads.last
 
-    refute_nil trash_payload
-    assert_equal live_path, trash_payload[:public_path]
-    refute_nil trash_payload[:public_path]
-    assert_equal "trash", trash_payload[:reason]
-    assert_equal "trashed", trash_payload[:event]
+    refute_nil trash_batch
+    trash_purge = trash_batch.fetch(:purges).last
+    refute_nil trash_purge
+    assert_equal live_path, trash_purge[:public_path]
+    refute_nil trash_purge[:public_path]
+    assert_equal "trash", trash_purge[:reason]
+    assert_equal "trashed", trash_purge[:event]
+    assert_includes trash_batch.fetch(:tags), "rsc:rec:#{parent.id}"
+    refute_includes trash_batch.fetch(:tags), "rsc:root:#{article.fetch(:root).id}"
+
+    purge_payloads.clear
+    parent.purge_publishable_edge_cache!(reason: "workspace", event: "revised", scope: :root)
+    root_batch = purge_payloads.last
+
+    refute_nil root_batch
+    assert_includes root_batch.fetch(:tags), "rsc:root:#{article.fetch(:root).id}"
+    assert_includes root_batch.fetch(:purges).last.fetch(:tags), "rsc:root:#{article.fetch(:root).id}"
   end
 
   def publish_article(title, slug:)

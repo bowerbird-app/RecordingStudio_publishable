@@ -112,15 +112,16 @@ module RecordingStudioPublishable
       RecordingStudioPublishable.rebuild_saved_html!(self)
     end
 
-    def purge_publishable_edge_cache!(reason: nil, event: nil, tags: nil, public_path: nil,
-                                      previous_public_path: nil)
+    def purge_publishable_edge_cache!(reason: nil, event: nil, tags: nil, public_path: nil, # rubocop:disable Metrics/ParameterLists
+                                      previous_public_path: nil, scope: nil)
       RecordingStudioPublishable.purge_edge_cache!(
         recording: self,
         reason: reason,
         event: event,
         tags: tags,
         public_path: public_path,
-        previous_public_path: previous_public_path
+        previous_public_path: previous_public_path,
+        scope: scope
       )
     end
 

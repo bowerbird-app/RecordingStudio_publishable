@@ -56,10 +56,10 @@ GIT
 
 GIT
   remote: https://github.com/bowerbird-app/RecordingStudio_cache.git
-  revision: 778502708141d5a91a2ff7298c78ac42693709f6
-  tag: v0.9.0
+  revision: dc2968dedfa0c45172771a31422fa61e9f852cca
+  tag: v0.10.0
   specs:
-    recording_studio_cache (0.9.0)
+    recording_studio_cache (0.10.0)
       rails (>= 8.1.0)
       recording_studio (>= 7.0, < 8.0)
 
@@ -143,12 +143,12 @@ GIT
 PATH
   remote: .
   specs:
-    recording_studio_publishable (1.17.2)
+    recording_studio_publishable (1.18.0)
       flat_pack (>= 0.2.27)
       rails (~> 8.1.0)
       recording_studio (>= 7.8, < 8.0)
       recording_studio_api (>= 1.1, < 2.0)
-      recording_studio_cache (~> 0.9)
+      recording_studio_cache (~> 0.10)
       view_component (>= 4.14, < 5)
 
 GEM
@@ -469,7 +469,7 @@ DEPENDENCIES
   recording_studio_accessible (~> 0.58)!
   recording_studio_api (~> 1.21)!
   recording_studio_attachable (~> 0.34)!
-  recording_studio_cache (~> 0.9)!
+  recording_studio_cache (~> 0.10)!
   recording_studio_icons (~> 0.5)!
   recording_studio_internationalization!
   recording_studio_logs (~> 0.9)!
@@ -573,13 +573,13 @@ CHECKSUMS
   recording_studio_accessible (0.58.0)
   recording_studio_api (1.21.2)
   recording_studio_attachable (0.34.0)
-  recording_studio_cache (0.9.0)
+  recording_studio_cache (0.10.0)
   recording_studio_icons (0.5.0)
   recording_studio_internationalization (0.3.1)
   recording_studio_logs (0.9.0)
   recording_studio_metrics (0.10.0)
   recording_studio_moveable (6.1.0)
-  recording_studio_publishable (1.17.2)
+  recording_studio_publishable (1.18.0)
   recording_studio_root_switchable (0.17.0)
   recording_studio_trashable (1.3.0)
   redis (5.4.1) sha256=b5e675b57ad22b15c9bcc765d5ac26f60b675408af916d31527af9bd5a81faae
