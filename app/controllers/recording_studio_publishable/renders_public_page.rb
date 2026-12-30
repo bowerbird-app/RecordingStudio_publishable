@@ -43,10 +43,7 @@ module RecordingStudioPublishable
     end
 
     def public_cacheable_http_response?
-      return false unless request.respond_to?(:env)
-
-      decision = request.env[RecordingStudioPublishable::HttpCache::ENV_KEY]
-      decision.is_a?(Hash) && decision[:public] == true
+      RecordingStudioPublishable::HttpCache.public_decision?(self)
     end
 
     def serve_saved_public_html

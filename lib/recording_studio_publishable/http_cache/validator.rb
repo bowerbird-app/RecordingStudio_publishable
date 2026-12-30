@@ -20,7 +20,7 @@ module RecordingStudioPublishable
       end
 
       def source(policy, publishable)
-        fields = [policy.etag, publishable.id, publishable.status, publishable.slug]
+        fields = [policy.etag, publishable.id, publishable.status, publishable.slug, I18n.default_locale]
         times = [publishable.publish_at, publishable.unpublish_at, publishable.updated_at]
         (fields + times.map { |time| stamp(time) }).join("\u001f")
       end

@@ -6,6 +6,7 @@ require_relative "../dummy/config/environment"
 require "devise/test/integration_helpers"
 require "rails/test_help"
 require "securerandom"
+require "active_job/test_helper"
 
 # Host-style locale switch. Dummy already loads Internationalization, which
 # uses the same around_action shape. These tests do not add that gem; they
@@ -74,6 +75,7 @@ RecordingStudioPublishable::PublishedController.prepend(PublicLocaleRenderProbe)
 
 class PublishedPublicLocaleTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
+  include ActiveJob::TestHelper
 
   TEST_PASSWORD = "PublishableLocalePassword!2026"
   FRENCH = { "Accept-Language" => "fr-FR,fr;q=0.9" }.freeze
@@ -81,6 +83,7 @@ class PublishedPublicLocaleTest < ActionDispatch::IntegrationTest
   setup do
     @previous_shell = RecordingStudioPublishable.configuration.edge_cache_signed_in_shell
     RecordingStudioPublishable.configuration.edge_cache_signed_in_shell = false
+    ActiveJob::Base.queue_adapter = :test
     @previous_cache = Rails.cache
     Rails.cache = ActiveSupport::Cache.lookup_store(:memory_store)
     HostStyleLocaleAroundAction.profile_locales.clear
@@ -138,7 +141,7 @@ class PublishedPublicLocaleTest < ActionDispatch::IntegrationTest
     assert_cacheable_default_language(article, "Cacheable locale on query")
   end
 
-  test "saved HTML stored under a non-default locale is served in the default language" do
+  test "saved HTML captured on a cacheable visit is served in the default language" do
     article = publish_article("Saved locale article", slug: "saved-locale-article")
     path = article_path(article)
 
@@ -156,6 +159,61 @@ class PublishedPublicLocaleTest < ActionDispatch::IntegrationTest
     assert_select "title", text: /Saved locale article/
     refute_includes response.body, "Partager"
     assert_equal I18n.default_locale, Thread.current[:publishable_locale_during_saved_html]
+  end
+
+  test "rebuild_saved_html stores a default-language copy that a later French visit still serves" do
+    article = publish_article("Rebuilt locale article", slug: "rebuilt-locale-article")
+    path = article_path(article)
+
+    get path, headers: FRENCH
+    assert_cacheable_default_language(article, "Rebuilt locale article")
+
+    RecordingStudioPublishable.rebuild_saved_html!(article.fetch(:parent))
+    perform_enqueued_jobs only: RecordingStudioPublishable::SavedHtmlRebuildJob
+
+    Thread.current[:publishable_locale_during_saved_html] = nil
+    get path, headers: FRENCH
+
+    assert_cacheable_default_language(article, "Rebuilt locale article")
+    assert_equal I18n.default_locale, Thread.current[:publishable_locale_during_saved_html]
+  end
+
+  test "shell-on signed-out origin visit does not store visitor-locale HTML for the next public GET" do
+    article = publish_article("Origin saved locale", slug: "origin-saved-locale")
+    path = article_path(article)
+    enable_shell!
+
+    get path, params: { _origin: "1" }, headers: FRENCH
+
+    assert_response :success
+    assert_includes cache_control, "private"
+    assert_includes cache_control, "no-store"
+    assert_select "html[lang=fr]"
+    assert_includes response.body, "Partager"
+
+    get path, headers: FRENCH
+
+    assert_cacheable_default_language(article, "Origin saved locale")
+  end
+
+  test "shell-on signed-out locale cookie does not store visitor-locale HTML for the next public GET" do
+    article = publish_article("Cookie saved locale", slug: "cookie-saved-locale")
+    path = article_path(article)
+    enable_shell!
+
+    cookies["recording_studio_locale"] = "fr"
+    get path, headers: FRENCH
+
+    assert_response :success
+    assert_includes cache_control, "private"
+    assert_includes cache_control, "no-store"
+    assert_select "html[lang=fr]"
+    assert_includes response.body, "Partager"
+
+    cookies.delete("recording_studio_locale")
+    get path, headers: FRENCH
+
+    assert_cacheable_default_language(article, "Cookie saved locale")
   end
 
   test "a private page keeps the visitor locale" do

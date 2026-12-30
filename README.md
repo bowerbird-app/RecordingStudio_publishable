@@ -608,7 +608,7 @@ The gem loads the session first and sets `Current.actor` from the signed-in user
 
 The gem calls the method only after the show is live. It does not call it for a missing recording, a draft, a scheduled page, an unpublished page, or a preview. A nil hook, a missing hook, and those responses send `Cache-Control: private, no-store`. A preview is never cached, even when the recordable would opt in.
 
-A public cacheable page is one shared copy, so it always renders in `I18n.default_locale`. Accept-Language, the `recording_studio_locale` cookie, and a signed-in profile locale do not change that HTML. A response that is not public and cacheable still uses the visitor's locale. After upgrading to 1.18.1, a host that uses `publishable_saved_html` should run `rebuild_saved_html!` so a previously saved non-default-locale copy is not served again.
+A public cacheable page is one shared copy, so it always renders in `I18n.default_locale`. Accept-Language, the `recording_studio_locale` cookie, and a signed-in profile locale do not change that HTML. A response that is not public and cacheable still uses the visitor's locale. Saved HTML is stored only for that public decision. A host that picks the language from the URL, such as `/de/...`, gets the default language on those cacheable pages. There is no opt-out. After upgrading to 1.18.1, purge the public edge cache, including pages that do not use saved HTML. An edge copy can stay translated until `s-maxage` ends.
 
 A public policy sets:
 
@@ -616,7 +616,7 @@ A public policy sets:
 - `Vary` from `vary`, or `Accept-Encoding` when `vary` is blank
 - a strong `ETag`
 
-The etag is a digest of the policy `etag` and the publishable id, status, slug, `publish_at`, `unpublish_at`, and `updated_at`. Unpublish, republish, and an edit of the publishable change it. Put the recordable version in `etag` when the body changes on its own. A request whose `If-None-Match` matches that strong etag returns 304 before the inner controller runs. The gem does not write the session and strips `Set-Cookie`.
+The etag is a digest of the policy `etag`, the publishable id, status, slug, `I18n.default_locale`, `publish_at`, `unpublish_at`, and `updated_at`. Unpublish, republish, and an edit of the publishable change it. Put the recordable version in `etag` when the body changes on its own. A request whose `If-None-Match` matches that strong etag returns 304 before the inner controller runs. The gem does not write the session and strips `Set-Cookie`.
 
 The public layout must not emit a per-request token on that response. Use `publishable_document_security_tags` in place of `csrf_meta_tags` and `csp_meta_tag`. It emits both tags for every other response, including preview and a recordable that did not opt in. A public policy also drops a nonce-based `Content-Security-Policy` response header and clears the nonce. A policy with no nonce is left in place. Recording Studio 7.16.2's default layout already calls `publishable_document_security_tags` when that helper is defined.
 

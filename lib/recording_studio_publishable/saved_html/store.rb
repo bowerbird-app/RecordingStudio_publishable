@@ -41,11 +41,16 @@ module RecordingStudioPublishable
       return unless cache_available? && recording
 
       RecordingStudioCache.delete(recording, ENTRY, vary: vary_for(recording))
+      RecordingStudioCache.delete(recording, ENTRY, vary: vary_without_locale(recording))
     rescue StandardError
       nil
     end
 
     def vary_for(recording)
+      vary_without_locale(recording).merge(default_locale: I18n.default_locale.to_s)
+    end
+
+    def vary_without_locale(recording)
       publishable = recording.current_publishable
       recordable = recording.recordable
       {

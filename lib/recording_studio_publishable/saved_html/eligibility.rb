@@ -58,7 +58,7 @@ module RecordingStudioPublishable
     end
 
     def public_http_cache?(controller)
-      HttpCache.public_policy?(HttpCache.fetch_policy(controller))
+      HttpCache.public_decision?(controller)
     end
 
     def successful_html?(controller)

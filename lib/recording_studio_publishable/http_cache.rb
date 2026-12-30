@@ -27,6 +27,13 @@ module RecordingStudioPublishable
       remember!(controller.request, public: false, cache_control: PRIVATE_CACHE_CONTROL)
     end
 
+    def public_decision?(controller)
+      return false unless controller.respond_to?(:request)
+
+      decision = decision_for(controller.request)
+      decision.is_a?(Hash) && decision[:public] == true
+    end
+
     def reapply(controller)
       decision = decision_for(controller.request)
       return if decision.blank?
