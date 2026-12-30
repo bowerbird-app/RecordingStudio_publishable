@@ -45,6 +45,36 @@ class PublishableAnonymousShellDummyTest < ActionDispatch::IntegrationTest
     assert_select "[data-controller=publishable-hydrate]"
     assert_select "[data-publishable-hydrate-slot=article_actions]"
     assert_select "html[data-theme=rounded]"
+    assert_select "html[lang=en]"
+  end
+
+  test "enabled shell keeps the default locale when Accept-Language asks for French" do
+    article = publish_article("Dummy shell locale", slug: "dummy-shell-locale")
+    RecordingStudioPublishable.configuration.edge_cache_signed_in_shell = true
+    user = sign_in_editor
+
+    with_profile_locale(user, "fr") do
+      get "/blogs/#{article.fetch(:publishable).id}/dummy-shell-locale",
+          headers: { "Accept-Language" => "fr-FR,fr;q=0.9" }
+    end
+
+    assert_response :success
+    assert_select "html[lang=en]"
+    refute_select "html[lang=fr]"
+  end
+
+  test "origin query renders in the signed-in user's locale" do
+    article = publish_article("Dummy origin locale", slug: "dummy-origin-locale")
+    RecordingStudioPublishable.configuration.edge_cache_signed_in_shell = true
+    user = sign_in_editor
+
+    with_profile_locale(user, "fr") do
+      get "/blogs/#{article.fetch(:publishable).id}/dummy-origin-locale", params: { _origin: "1" }
+    end
+
+    assert_response :success
+    assert_includes response.headers["Cache-Control"].to_s, "no-store"
+    assert_select "html[lang=fr]"
   end
 
   private
@@ -79,5 +109,18 @@ class PublishableAnonymousShellDummyTest < ActionDispatch::IntegrationTest
     )
     sign_in user
     user
+  end
+
+  def with_profile_locale(user, locale)
+    preference = RecordingStudioInternationalization.send(:const_get, :Preference)
+    original = preference.method(:profile)
+    preference.define_singleton_method(:profile) do |candidate|
+      next locale if candidate.present? && candidate.id == user.id
+
+      original.call(candidate)
+    end
+    yield
+  ensure
+    preference.define_singleton_method(:profile, original) if preference && original
   end
 end

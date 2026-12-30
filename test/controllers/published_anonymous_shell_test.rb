@@ -186,6 +186,20 @@ class PublishedAnonymousShellTest < ActionDispatch::IntegrationTest
     assert_predicate cache_tag, :blank?
   end
 
+  test "anonymous shell renders the default locale despite Accept-Language and a signed-in profile" do
+    article = publish_article("Shell default locale", slug: "shell-default-locale")
+    enable_shell!
+    user = sign_in_editor
+
+    with_profile_locale(user, "fr") do
+      get article_path(article), headers: { "Accept-Language" => "fr-FR,fr;q=0.9" }
+    end
+
+    assert_response :success
+    assert_select "html[lang='en']"
+    refute_select "html[lang='fr']"
+  end
+
   test "private unpublished and missing pages stay no-store when the shell is on" do
     page = publish_page("Private shell", slug: "private-shell")
     draft = draft_article("Draft shell", slug: "draft-shell")
@@ -334,6 +348,21 @@ class PublishedAnonymousShellTest < ActionDispatch::IntegrationTest
     )
     sign_in user
     user
+  end
+
+  def with_profile_locale(user, locale)
+    return yield unless defined?(RecordingStudioInternationalization)
+
+    preference = RecordingStudioInternationalization.send(:const_get, :Preference)
+    original = preference.method(:profile)
+    preference.define_singleton_method(:profile) do |candidate|
+      next locale if candidate.present? && candidate.id == user.id
+
+      original.call(candidate)
+    end
+    yield
+  ensure
+    preference.define_singleton_method(:profile, original) if defined?(preference) && preference && original
   end
 
   def session_flash_notice

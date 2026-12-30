@@ -77,6 +77,7 @@ module RecordingStudioPublishable
     end
 
     def shell_locale_for(request)
+      return I18n.default_locale if AnonymousShell.enabled?
       return I18n.default_locale unless defined?(RecordingStudioInternationalization::Resolver)
 
       anonymous_internationalization_locale(request)
