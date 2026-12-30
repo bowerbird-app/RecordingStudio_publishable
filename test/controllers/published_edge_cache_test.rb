@@ -179,20 +179,6 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
     assert_equal "revised", payload[:event]
   end
 
-  test "root-wide purge with scope root includes the root tag" do
-    article = publish_article("Root purge", slug: "root-purge")
-    enable_edge_cache!
-    parent = article.fetch(:parent)
-    root_tag = "rsc:root:#{article.fetch(:root).id}"
-
-    payload = parent.purge_publishable_edge_cache!(reason: "workspace", event: "revised", scope: :root)
-
-    assert_equal parent.id.to_s, payload[:recording_id]
-    assert_includes payload[:tags], "rsc:rec:#{parent.id}"
-    assert_includes payload[:tags], root_tag
-    assert_equal "workspace", payload[:reason]
-  end
-
   test "recording helper purges through the same path" do
     article = publish_article("Recording purge", slug: "recording-purge")
     enable_edge_cache!
@@ -532,6 +518,58 @@ class PublishedEdgeCacheTest < ActionDispatch::IntegrationTest
     )
     sign_in user
     user
+  end
+end
+
+class PublishedEdgeCacheRootPurgeTest < ActionDispatch::IntegrationTest
+  # Cache-gem adapter dispatch waits for commit. This class stays off the test
+  # transaction so the root-wide purge assertion can read the adapter payload.
+  self.use_transactional_tests = false
+
+  setup do
+    @purge_payloads = []
+    RecordingStudioCache.reset_configuration!
+    TrashableFlow.snapshot_committed_data!
+  end
+
+  teardown do
+    RecordingStudioCache.reset_configuration!
+    TrashableFlow.clear_committed_data_since_snapshot!
+  end
+
+  test "root-wide purge with scope root includes the root tag" do
+    article = publish_article("Root purge", slug: "root-purge-#{SecureRandom.hex(4)}")
+    payloads = @purge_payloads
+    RecordingStudioCache.configure do |config|
+      config.edge_cache.enabled = true
+      config.edge_cache.purge_adapter = ->(batch) { payloads << batch }
+    end
+    parent = article.fetch(:parent)
+    root_tag = "rsc:root:#{article.fetch(:root).id}"
+
+    payload = parent.purge_publishable_edge_cache!(reason: "workspace", event: "revised", scope: :root)
+
+    assert_equal parent.id.to_s, payload[:recording_id]
+    assert_includes payload[:tags], "rsc:rec:#{parent.id}"
+    assert_includes payload[:tags], root_tag
+    assert_equal "workspace", payload[:reason]
+    refute_nil @purge_payloads.last
+    assert_includes @purge_payloads.last[:tags], root_tag
+  end
+
+  private
+
+  def publish_article(title, slug:)
+    root = RecordingStudio::Recording.create!(recordable: Workspace.create!(name: "Edge workspace #{slug}"))
+    parent = RecordingStudio::Recording.create!(
+      recordable: Article.create!(title: title),
+      parent_recording: root
+    )
+    publishable = RecordingStudioPublishable::Services::Publishables::Update.call(
+      parent_recording: parent,
+      attributes: { slug: slug, status: "published" }
+    ).value!
+    { root: root, parent: parent, publishable: publishable }
   end
 end
 

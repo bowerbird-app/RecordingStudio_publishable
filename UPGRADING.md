@@ -10,7 +10,7 @@ A host purge adapter must be batch-aware and implement `call(batch)`. `batch` is
 
 A purge for one recording sends that recording tag and any explicit tags. It does not send the root tag. The root tag stays on `Cache-Tag` headers. Call `recording.purge_publishable_edge_cache!(scope: :root)` or `RecordingStudioPublishable.purge_edge_cache!(..., scope: :root)` when the whole workspace must leave the CDN. Publishable forwards `scope: :root` to `RecordingStudioCache::EdgeCache.purge`.
 
-Publishable keeps calling `purge`. Hosts that want one adapter call per request or job enable cache `BatchMiddleware` and `BatchJob` themselves. Featured In turns that batching on.
+Publishable keeps calling `purge`. Hosts that want one adapter call per request or job enable cache `BatchMiddleware` and `BatchJob` themselves. `WindowTransitionJob` and `SavedHtmlRebuildJob` inherit `ActiveJob::Base`, so hosts batch them only via `ActiveSupport.on_load(:active_job) { include RecordingStudioCache::EdgeCache::BatchJob }`, not an `ApplicationJob` include. Featured In turns that batching on.
 
 ```ruby
 # 1.17 adapter
