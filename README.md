@@ -608,6 +608,8 @@ The gem loads the session first and sets `Current.actor` from the signed-in user
 
 The gem calls the method only after the show is live. It does not call it for a missing recording, a draft, a scheduled page, an unpublished page, or a preview. A nil hook, a missing hook, and those responses send `Cache-Control: private, no-store`. A preview is never cached, even when the recordable would opt in.
 
+A public cacheable page is one shared copy, so it always renders in `I18n.default_locale`. Accept-Language, the `recording_studio_locale` cookie, and a signed-in profile locale do not change that HTML. A response that is not public and cacheable still uses the visitor's locale. After upgrading to 1.18.1, a host that uses `publishable_saved_html` should run `rebuild_saved_html!` so a previously saved non-default-locale copy is not served again.
+
 A public policy sets:
 
 - `Cache-Control: public, max-age=<max_age>, stale-while-revalidate=<seconds>` (`stale-while-revalidate` is omitted when that value is nil)

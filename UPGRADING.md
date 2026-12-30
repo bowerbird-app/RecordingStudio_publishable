@@ -1,5 +1,15 @@
 # Upgrading
 
+## 1.18.1 — Public cacheable pages stay on the default locale
+
+Install `recording_studio_publishable` 1.18.1. No migration.
+
+A live published GET or HEAD that `HttpCache` marks public and cacheable now renders in `I18n.default_locale`. Accept-Language, the `recording_studio_locale` cookie, and a signed-in profile locale do not change that shared HTML, including the title, meta tags, layout, and `html` lang. Saved HTML is built on the same render path, so a newly stored copy is also the default locale. A private policy, preview, draft, unpublished, grant-gated, missing, or shell-bypass response still renders in the visitor's locale.
+
+Hosts that use `publishable_saved_html` should run `rebuild_saved_html!` after upgrading. The saved-HTML cache key has no locale or publishable version, so a non-default-locale copy saved before 1.18.1 can keep being served until that rebuild.
+
+Compare [v1.18.0...v1.18.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.18.0...v1.18.1).
+
 ## 1.18.0 — Cache 0.10 purge batch contract
 
 Install `recording_studio_publishable` 1.18.0. No migration.

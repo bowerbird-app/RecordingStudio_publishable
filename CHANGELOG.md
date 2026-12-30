@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.18.1] - 2026-12-30
+
+### Fixed
+- A public cacheable published page always renders in `I18n.default_locale`. Visitors whose browser language is not the default, and signed-in users whose profile language is not the default on a shared public page, now see the default language in that one cached copy, including the title, meta tags, layout, and `html` lang. A private, preview, or otherwise uncacheable response still uses the visitor's locale.
+
+### Upgrade notes
+- Bump to `1.18.1`. No migration. Hosts that use `publishable_saved_html` should run `rebuild_saved_html!` after upgrading, because the saved-HTML cache key has no locale and a non-default-locale copy saved before 1.18.1 can keep being served. See UPGRADING.
+- Compare [v1.18.0...v1.18.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.18.0...v1.18.1).
+
 ## [1.18.0] - 2026-12-30
 
 ### Changed

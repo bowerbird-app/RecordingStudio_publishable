@@ -16,12 +16,37 @@ module RecordingStudioPublishable
       # Published check above. Resolve the viewer, then the hook, then freshness.
       RecordingStudioPublishable::HttpCache.prepare_viewer!(self)
       return if RecordingStudioPublishable::HttpCache.apply(self, preview: preview) == :not_modified
+
+      render_decided_public_publishable_page
+    end
+
+    # A public cacheable page is one shared copy. Render it in the default
+    # locale so the first visitor's language cannot land in that copy.
+    # Nothing on the page is translated before HttpCache.apply: assignment,
+    # the live check, the slug redirect, viewer setup, and the cache hook
+    # do not render HTML.
+    def render_decided_public_publishable_page
+      if public_cacheable_http_response?
+        I18n.with_locale(I18n.default_locale) { finish_public_publishable_page }
+      else
+        finish_public_publishable_page
+      end
+    end
+
+    def finish_public_publishable_page
       return if serve_saved_public_html
 
       prepare_public_controller_context(public_renderer)
       render_public_template(public_template, public_layout)
       RecordingStudioPublishable::SavedHtml.store_from(self)
       RecordingStudioPublishable::HttpCache.reapply(self)
+    end
+
+    def public_cacheable_http_response?
+      return false unless request.respond_to?(:env)
+
+      decision = request.env[RecordingStudioPublishable::HttpCache::ENV_KEY]
+      decision.is_a?(Hash) && decision[:public] == true
     end
 
     def serve_saved_public_html
