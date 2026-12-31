@@ -181,41 +181,43 @@ class PublishableDummyEnablementTest < ActionDispatch::IntegrationTest
     root_gemfile = File.read(Rails.root.join("../../Gemfile"))
 
     assert_includes gemfile,
-                    'gem "recording_studio", "~> 7.16", github: "bowerbird-app/RecordingStudio", tag: "v7.16.2"'
+                    'gem "recording_studio", "~> 7.17", github: "bowerbird-app/RecordingStudio", tag: "v7.17.0"'
     assert_includes gemfile,
-                    'gem "recording_studio_accessible", "~> 0.58", github: "bowerbird-app/RecordingStudio_accessible", tag: "v0.58.0"'
+                    'gem "recording_studio_accessible", "~> 0.71", github: "bowerbird-app/RecordingStudio_accessible", tag: "v0.71.0"'
     assert_includes gemfile,
-                    'gem "recording_studio_attachable", "~> 0.34", github: "bowerbird-app/RecordingStudio_attachable", tag: "v0.34.0"'
+                    'gem "recording_studio_attachable", "~> 0.49", github: "bowerbird-app/RecordingStudio_attachable", tag: "v0.49.2"'
     assert_includes gemfile,
-                    'gem "recording_studio_cache", "~> 0.10", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.10.0"'
+                    'gem "recording_studio_cache", "~> 0.11", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.11.0"'
     assert_includes gemfile,
-                    'gem "flat_pack", ">= 0.5.19", github: "bowerbird-app/flatpack", tag: "v0.5.19"'
+                    'gem "flat_pack", "~> 0.5", github: "bowerbird-app/flatpack", tag: "v0.5.42"'
     assert_includes gemfile,
-                    'gem "recording_studio_api", "~> 1.21", github: "bowerbird-app/RecordingStudio_api", tag: "v1.21.2"'
+                    'gem "recording_studio_api", "~> 1.34", github: "bowerbird-app/RecordingStudio_api", tag: "v1.34.0"'
     assert_includes gemfile,
-                    'gem "recording_studio_admin", "~> 2.20", github: "bowerbird-app/RecordingStudio_admin", tag: "v2.20.0"'
+                    'gem "recording_studio_admin", "~> 2.35", github: "bowerbird-app/RecordingStudio_admin", tag: "v2.35.0"'
+    assert_includes gemfile,
+                    'gem "recording_studio_orderable", "~> 0.13", github: "bowerbird-app/RecordingStudio_orderable", tag: "v0.13.0"'
     assert_includes gemfile, <<~PIN.chomp
-      gem "recording_studio_internationalization",
-          github: "bowerbird-app/RecordingStudio_Internationalization", tag: "v0.3.1"
+      gem "recording_studio_internationalization", "~> 0.4",
+          github: "bowerbird-app/RecordingStudio_Internationalization", tag: "v0.4.0"
       PIN
     assert_includes gemfile,
-                    'gem "recording_studio_logs", "~> 0.9", github: "bowerbird-app/RecordingStudio_logs", tag: "v0.9.0"'
+                    'gem "recording_studio_logs", "~> 0.10", github: "bowerbird-app/RecordingStudio_logs", tag: "v0.10.0"'
     assert_includes gemfile,
-                    'gem "recording_studio_moveable", "~> 6.1", github: "bowerbird-app/RecordingStudio_moveable", tag: "v6.1.0"'
+                    'gem "recording_studio_moveable", "~> 6.2", github: "bowerbird-app/RecordingStudio_moveable", tag: "v6.2.0"'
     assert_includes gemfile,
-                    'gem "recording_studio_icons", "~> 0.5", github: "bowerbird-app/RecordingStudio_icons", tag: "v0.5.0"'
+                    'gem "recording_studio_icons", "~> 0.6", github: "bowerbird-app/RecordingStudio_icons", tag: "v0.6.0"'
     assert_includes gemfile,
-                    'gem "recording_studio_root_switchable", "~> 0.17", github: "bowerbird-app/RecordingStudio_root_switchable", tag: "v0.17.0"'
+                    'gem "recording_studio_root_switchable", "~> 0.23", github: "bowerbird-app/RecordingStudio_root_switchable", tag: "v0.23.0"'
     refute File.exist?(Rails.root.join("config/initializers/flatpack_removed_kwargs.rb"))
     refute File.exist?(Rails.root.join("../support/widen_recording_studio_requirement.rb"))
     refute_includes gemfile, "widen_recording_studio_requirement"
     assert_includes gemfile, <<~PIN.chomp
-      gem "recording_studio_metrics", "~> 0.10", github: "bowerbird-app/RecordingStudio_metrics",
-                                      tag: "v0.10.0", require: false
+      gem "recording_studio_metrics", "~> 0.12", github: "bowerbird-app/RecordingStudio_metrics",
+                                      tag: "v0.12.0", require: false
       PIN
     assert_includes gemfile, <<~PIN.chomp
-      gem "recording_studio_trashable", "~> 1.3", github: "bowerbird-app/RecordingStudio_trashable",
-                                        tag: "v1.3.0", require: false
+      gem "recording_studio_trashable", "~> 1.4", github: "bowerbird-app/RecordingStudio_trashable",
+                                        tag: "v1.4.0", require: false
       PIN
     assert_includes gemfile, 'gem "view_component", "~> 4.19"'
     assert File.exist?(Rails.root.join("config/recording_studio_api.yml"))
@@ -239,47 +241,47 @@ class PublishableDummyEnablementTest < ActionDispatch::IntegrationTest
       assert_empty Dir.glob(Rails.root.join("db/migrate/*#{migration_name}*").to_s)
     end
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio", "~> 7.16", github: "bowerbird-app/RecordingStudio", tag: "v7.16.2"
+      gem "recording_studio", "~> 7.17", github: "bowerbird-app/RecordingStudio", tag: "v7.17.0"
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio_api", "~> 1.21", github: "bowerbird-app/RecordingStudio_api", tag: "v1.21.2",
+      gem "recording_studio_api", "~> 1.34", github: "bowerbird-app/RecordingStudio_api", tag: "v1.34.0",
                                              require: false
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio_logs", "~> 0.9", github: "bowerbird-app/RecordingStudio_logs", tag: "v0.9.0",
-                                             require: false
-      PIN
-    assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio_moveable", "~> 6.1", github: "bowerbird-app/RecordingStudio_moveable", tag: "v6.1.0",
-                                                 require: false
-      PIN
-    assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio_icons", "~> 0.5", github: "bowerbird-app/RecordingStudio_icons", tag: "v0.5.0",
+      gem "recording_studio_logs", "~> 0.10", github: "bowerbird-app/RecordingStudio_logs", tag: "v0.10.0",
                                               require: false
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "flat_pack", ">= 0.5.19", github: "bowerbird-app/flatpack", tag: "v0.5.19"
+      gem "recording_studio_moveable", "~> 6.2", github: "bowerbird-app/RecordingStudio_moveable", tag: "v6.2.0",
+                                                 require: false
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio_accessible", "~> 0.58", github: "bowerbird-app/RecordingStudio_accessible", tag: "v0.58.0"
+      gem "recording_studio_icons", "~> 0.6", github: "bowerbird-app/RecordingStudio_icons", tag: "v0.6.0",
+                                              require: false
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio_attachable", "~> 0.34", github: "bowerbird-app/RecordingStudio_attachable", tag: "v0.34.0"
+      gem "flat_pack", "~> 0.5", github: "bowerbird-app/flatpack", tag: "v0.5.42"
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio_cache", "~> 0.10", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.10.0"
+      gem "recording_studio_accessible", "~> 0.71", github: "bowerbird-app/RecordingStudio_accessible", tag: "v0.71.0"
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio_metrics", "~> 0.10", github: "bowerbird-app/RecordingStudio_metrics",
-                                                 tag: "v0.10.0", require: false
+      gem "recording_studio_attachable", "~> 0.49", github: "bowerbird-app/RecordingStudio_attachable", tag: "v0.49.2"
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio_root_switchable", "~> 0.17",
-          github: "bowerbird-app/RecordingStudio_root_switchable", tag: "v0.17.0"
+      gem "recording_studio_cache", "~> 0.11", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.11.0"
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
-      gem "recording_studio_trashable", "~> 1.3", github: "bowerbird-app/RecordingStudio_trashable",
-                                                  tag: "v1.3.0", require: false
+      gem "recording_studio_metrics", "~> 0.12", github: "bowerbird-app/RecordingStudio_metrics",
+                                                 tag: "v0.12.0", require: false
+      PIN
+    assert_includes root_gemfile, <<~PIN.chomp
+      gem "recording_studio_root_switchable", "~> 0.23",
+          github: "bowerbird-app/RecordingStudio_root_switchable", tag: "v0.23.0"
+      PIN
+    assert_includes root_gemfile, <<~PIN.chomp
+      gem "recording_studio_trashable", "~> 1.4", github: "bowerbird-app/RecordingStudio_trashable",
+                                                  tag: "v1.4.0", require: false
       PIN
     assert_includes root_gemfile, <<~PIN.chomp
       gem "view_component", "~> 4.19"

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -250,9 +250,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_000002) do
     t.text "caption"
     t.text "credit"
     t.text "alt_text"
+    t.datetime "rights_confirmed_at"
+    t.string "rights_confirmed_by"
+    t.string "slot"
     t.index ["attachment_kind", "content_type"], name: "idx_rs_attachable_kind_type"
     t.index ["attachment_kind"], name: "idx_on_attachment_kind_d683071625"
     t.index ["root_recording_id"], name: "index_rs_attachable_attachments_on_root_recording_id"
+    t.index ["slot"], name: "index_rs_attachable_attachments_on_slot"
   end
 
   create_table "recording_studio_attachable_libraries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
