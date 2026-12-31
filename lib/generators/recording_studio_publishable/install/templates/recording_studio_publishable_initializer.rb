@@ -58,6 +58,8 @@ RecordingStudioPublishable.configure do |config|
 
   # Public show stays private, no-store unless the recordable defines
   # publishable_http_cache(request) and returns a public HttpCachePolicy.
+  # That shared copy always renders in I18n.default_locale. A private
+  # response still uses the visitor's locale.
   # The hook can read Current.actor. Use publishable_document_security_tags
   # in the public layout. A public policy strips Set-Cookie. Skip host
   # filters that change the HTML in the host's own setup.

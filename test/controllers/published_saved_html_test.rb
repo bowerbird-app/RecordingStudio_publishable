@@ -180,6 +180,69 @@ class PublishedSavedHtmlTest < ActionDispatch::IntegrationTest
     assert_equal 1, Thread.current[:publishable_saved_html_shows]
   end
 
+  test "a saved copy keyed without the default locale is missed and stored again" do
+    article = publish_article("Legacy saved locale", slug: "legacy-saved-locale")
+    path = article_path(article)
+    parent = article.fetch(:parent).reload
+    old_html = %(<html lang="fr"><body>Partager legacy</body></html>)
+    old_vary = RecordingStudioPublishable::SavedHtml.vary_without_locale(parent)
+
+    RecordingStudioCache.write(
+      parent,
+      RecordingStudioPublishable::SavedHtml::ENTRY,
+      old_html,
+      vary: old_vary
+    )
+
+    get path
+    assert_response :success
+    refute_includes response.body, "Partager legacy"
+    assert_includes response.body, "Legacy saved locale"
+    assert_equal 1, Thread.current[:publishable_saved_html_shows]
+
+    get path
+    assert_response :success
+    assert_equal 1, Thread.current[:publishable_saved_html_shows]
+    leftover = RecordingStudioCache.read(
+      parent,
+      RecordingStudioPublishable::SavedHtml::ENTRY,
+      vary: old_vary
+    )
+    assert_equal old_html, leftover
+  end
+
+  test "delete_for removes the current saved copy and a pre-locale leftover" do
+    article = publish_article("Cleanup saved locale", slug: "cleanup-saved-locale")
+    path = article_path(article)
+    parent = article.fetch(:parent).reload
+    old_vary = RecordingStudioPublishable::SavedHtml.vary_without_locale(parent)
+
+    get path
+    assert_equal 1, Thread.current[:publishable_saved_html_shows]
+    RecordingStudioCache.write(
+      parent,
+      RecordingStudioPublishable::SavedHtml::ENTRY,
+      "<html>legacy leftover</html>",
+      vary: old_vary
+    )
+
+    RecordingStudioPublishable::SavedHtml.delete_for(parent)
+
+    assert_nil RecordingStudioCache.read(
+      parent,
+      RecordingStudioPublishable::SavedHtml::ENTRY,
+      vary: RecordingStudioPublishable::SavedHtml.vary_for(parent)
+    )
+    assert_nil RecordingStudioCache.read(
+      parent,
+      RecordingStudioPublishable::SavedHtml::ENTRY,
+      vary: old_vary
+    )
+
+    get path
+    assert_equal 2, Thread.current[:publishable_saved_html_shows]
+  end
+
   test "the rebuild trigger stores a new copy before the next visit" do
     article = publish_article("Original title", slug: "rebuild-article")
     path = article_path(article)

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.18.1] - 2026-12-30
+
+### Fixed
+- A public cacheable published page always renders in `I18n.default_locale`. Visitors whose browser language is not the default, and signed-in users whose profile language is not the default on a shared public page, now see the default language in that one cached copy, including the title, meta tags, layout, and `html` lang. A private, preview, or otherwise uncacheable response still uses the visitor's locale.
+- Saved HTML is stored only when this request's `HttpCache` decision is public, so a shell-bypass visit cannot save a visitor-locale body for the next public GET.
+- The public ETag and the saved-HTML cache key include `I18n.default_locale`, so a pre-1.18.1 translated copy is not reused.
+
+### Upgrade notes
+- Bump to `1.18.1`. No migration. After upgrading, purge the public edge cache, including pages that do not use saved HTML. An edge copy can stay translated until `s-maxage` ends, which can be up to a year for press centers. Saved HTML keyed without the default locale is missed and stored again on the next public visit. A host that picks the language from the URL, such as `/de/...`, gets the default language on public cacheable pages. There is no opt-out. See UPGRADING.
+- Compare [v1.18.0...v1.18.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.18.0...v1.18.1).
+
 ## [1.18.0] - 2026-12-30
 
 ### Changed

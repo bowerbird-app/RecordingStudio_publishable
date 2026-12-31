@@ -1,5 +1,19 @@
 # Upgrading
 
+## 1.18.1 — Public cacheable pages stay on the default locale
+
+Install `recording_studio_publishable` 1.18.1. No migration.
+
+A live published GET or HEAD that `HttpCache` marks public and cacheable now renders in `I18n.default_locale`. Accept-Language, the `recording_studio_locale` cookie, and a signed-in profile locale do not change that shared HTML, including the title, meta tags, layout, and `html` lang. Saved HTML is stored only when this request's cache decision is public, and it is built on the same render path, so a newly stored copy is also the default locale. A private policy, preview, draft, unpublished, grant-gated, missing, or shell-bypass response still renders in the visitor's locale.
+
+The public ETag digest now includes `I18n.default_locale`, so a browser or CDN that still holds a pre-1.18.1 ETag does not get 304 for the old translated body. The saved-HTML cache key also includes `I18n.default_locale`, so a copy saved before 1.18.1 is missed and stored again on the next public visit. `rebuild_saved_html!` and `SavedHtml.delete_for` still find the current entry, and delete also drops a leftover key from before this change. A leftover with `expires_in` still expires on that timer.
+
+After upgrading, purge the public edge cache for published pages, including pages that do not use saved HTML. An edge copy can stay translated until `s-maxage` ends. Press centers can keep that copy for up to a year.
+
+A host that picks the language from the URL, such as `/de/...`, gets the default language on public cacheable pages. There is no opt-out.
+
+Compare [v1.18.0...v1.18.1](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.18.0...v1.18.1).
+
 ## 1.18.0 — Cache 0.10 purge batch contract
 
 Install `recording_studio_publishable` 1.18.0. No migration.
@@ -595,7 +609,7 @@ end
 
 `vary` defaults to `Accept-Encoding`. The gem calls the method only after it has a live publishable. Draft, scheduled, unpublished, missing, and preview requests do not call it and send `Cache-Control: private, no-store`. Preview is never cached.
 
-On a public policy the response is `Cache-Control: public, max-age=300, stale-while-revalidate=60` (the last directive is omitted when `stale_while_revalidate` is nil), `Vary`, and a strong `ETag`. The etag is a digest of the policy `etag` plus the publishable id, status, slug, `publish_at`, `unpublish_at`, and `updated_at`. Unpublish, republish, and an edit that changes `updated_at` change the digest. Put the recordable's own version in `etag` when the page body changes without a publishable write. A matching `If-None-Match` returns 304 before the inner controller runs. The gem skips the session write and strips `Set-Cookie`.
+On a public policy the response is `Cache-Control: public, max-age=300, stale-while-revalidate=60` (the last directive is omitted when `stale_while_revalidate` is nil), `Vary`, and a strong `ETag`. The etag is a digest of the policy `etag` plus the publishable id, status, slug, `I18n.default_locale`, `publish_at`, `unpublish_at`, and `updated_at`. Unpublish, republish, and an edit that changes `updated_at` change the digest. Put the recordable's own version in `etag` when the page body changes without a publishable write. A matching `If-None-Match` returns 304 before the inner controller runs. The gem skips the session write and strips `Set-Cookie`.
 
 The public layout has to stop emitting per-request tokens when the policy is public. Call `publishable_document_security_tags` instead of `csrf_meta_tags` and `csp_meta_tag`. It emits both tags on every other response. A public policy also drops a nonce-based `Content-Security-Policy` header and clears the nonce. A policy that does not use a nonce stays.
 

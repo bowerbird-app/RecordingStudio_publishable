@@ -6,6 +6,7 @@ require_relative "../dummy/config/environment"
 require "devise/test/integration_helpers"
 require "rails/test_help"
 require "securerandom"
+require "digest"
 
 module PublishedHttpCacheProbes
   def mint_publishable_cache_probe_cookie
@@ -163,6 +164,26 @@ class PublishedHttpCacheTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a pre-1.18.1 etag does not return 304 and the current etag does" do
+    article = publish_article("Locale etag", slug: "locale-etag")
+    path = article_path(article)
+
+    get path
+    assert_response :success
+    current_etag = etag_header
+    old_etag = %("#{pre_default_locale_validator(article)}")
+    refute_equal old_etag, current_etag
+
+    get path, headers: { "If-None-Match" => old_etag }
+    assert_response :success
+    assert_includes response.body, "Locale etag"
+    assert_equal current_etag, etag_header
+
+    get path, headers: { "If-None-Match" => current_etag }
+    assert_response :not_modified
+    assert_equal current_etag, etag_header
+  end
+
   test "unpublished and missing pages stay no-store with an old etag" do
     article = publish_article("Hidden article", slug: "hidden-article")
     path = article_path(article)
@@ -313,6 +334,17 @@ class PublishedHttpCacheTest < ActionDispatch::IntegrationTest
 
   def article_path(article)
     "/blogs/#{article.fetch(:publishable).id}/#{article.fetch(:publishable).recordable.slug}"
+  end
+
+  def pre_default_locale_validator(article)
+    parent = article.fetch(:parent).reload
+    publishable = parent.current_publishable
+    policy = parent.recordable.publishable_http_cache(nil)
+    fields = [policy.etag, publishable.id, publishable.status, publishable.slug]
+    times = [publishable.publish_at, publishable.unpublish_at, publishable.updated_at]
+    stamps = times.map { |time| time.respond_to?(:utc) ? time.utc.iso8601(6) : time.to_s }
+    source = (fields + stamps).join("\u001f")
+    Digest::SHA256.hexdigest(source)
   end
 
   def with_article_http_cache(implementation)
