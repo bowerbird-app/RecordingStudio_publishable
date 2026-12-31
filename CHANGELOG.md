@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-31
+
+### Changed
+- The gemspec requires `recording_studio_cache` `~> 0.11`. Development and dummy Gemfiles pin tag `v0.11.0`. Cache `0.11.0` keeps the `0.10.0` purge batch contract.
+- Development and dummy Gemfiles pin Recording Studio `~> 7.17` (`v7.17.0`), Flatpack `~> 0.5` (`v0.5.42`), Accessible `~> 0.71` (`v0.71.0`), API `~> 1.34` (`v1.34.0`), Attachable `~> 0.49` (`v0.49.2`), Icons `~> 0.6` (`v0.6.0`), Logs `~> 0.10` (`v0.10.0`), Metrics `~> 0.12` (`v0.12.0`), Moveable `~> 6.2` (`v6.2.0`), Root Switchable `~> 0.23` (`v0.23.0`), Internationalization `~> 0.4` (`v0.4.0`), and Trashable `~> 1.4` (`v1.4.0`). The dummy also pins Admin `~> 2.35` (`v2.35.0`) and Orderable `~> 0.13` (`v0.13.0`). `view_component` stays `~> 4.19`. These pins are development and test dependencies, except the gemspec cache range.
+- Dummy API config sets `root_type` to `Workspace` and drops `api_management_authorization_required`.
+- `.ruby-version` and `test/dummy/.ruby-version` move to `3.3.14`.
+- Security: lockfile-only dependency updates (root: bcrypt 3.1.21 → 3.1.22, debug 1.11.0 → 1.13.3, devise 5.0.1 → 5.0.4, nokogiri 1.19.7 → 1.20.0, puma 7.1.0 → 8.2.1, simplecov 0.22.0 → 1.3.3; dummy: bcrypt 3.1.21 → 3.1.22, bootsnap 1.19.0 → 1.27.1, debug 1.11.0 → 1.13.3, devise 5.0.1 → 5.0.4, image_processing 1.14.0 → 2.3.4, kamal 2.9.0 → 2.13.0, msgpack 1.8.0 → 1.8.8, net-ssh 7.3.8 → 7.3.11, nokogiri 1.19.7 → 1.20.0, puma 8.1.1 → 8.2.1). Dummy `image_processing` pin loosened from `~> 1.2` to `~> 2.0` so the patched 2.x line can resolve.
+
+### Upgrade notes
+- Bump to `1.19.0`. No migration. Hosts need cache `~> 0.11`. Hosts on API `1.26` or newer set `config.root_type` (for example `"Workspace"`) and drop `api_management_authorization_required`. Hosts that load Admin `2.34` or newer also pin Orderable. See UPGRADING.
+- Compare [v1.18.1...v1.19.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.18.1...v1.19.0).
+
 ## [1.18.1] - 2026-12-30
 
 ### Fixed

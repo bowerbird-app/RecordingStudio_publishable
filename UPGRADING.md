@@ -1,5 +1,17 @@
 # Upgrading
 
+## 1.19.0 — Recording Studio gem pins
+
+Install `recording_studio_publishable` 1.19.0. No migration.
+
+The gemspec now requires `recording_studio_cache` `~> 0.11`. Development and dummy Gemfiles pin tag `v0.11.0`. Cache `0.11.0` keeps the `0.10.0` purge batch contract.
+
+Development and dummy pins move to Recording Studio `~> 7.17` (`v7.17.0`), Flatpack `~> 0.5` (`v0.5.42`), Accessible `~> 0.71` (`v0.71.0`), API `~> 1.34` (`v1.34.0`), Attachable `~> 0.49` (`v0.49.2`), Cache `~> 0.11` (`v0.11.0`), Icons `~> 0.6` (`v0.6.0`), Logs `~> 0.10` (`v0.10.0`), Metrics `~> 0.12` (`v0.12.0`), Moveable `~> 6.2` (`v6.2.0`), Root Switchable `~> 0.23` (`v0.23.0`), Internationalization `~> 0.4` (`v0.4.0`), and Trashable `~> 1.4` (`v1.4.0`). The dummy also pins Admin `~> 2.35` (`v2.35.0`) and Orderable `~> 0.13` (`v0.13.0`). `view_component` stays `~> 4.19`.
+
+Hosts on API `1.26` or newer set `config.root_type` on the public API (the dummy uses `"Workspace"`) and drop `api_management_authorization_required`. Hosts that load Admin `2.34` or newer pin Orderable.
+
+Compare [v1.18.1...v1.19.0](https://github.com/bowerbird-app/recording_studio_publishable/compare/v1.18.1...v1.19.0).
+
 ## 1.18.1 — Public cacheable pages stay on the default locale
 
 Install `recording_studio_publishable` 1.18.1. No migration.

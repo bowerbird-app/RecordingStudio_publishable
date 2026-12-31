@@ -192,7 +192,7 @@ module RecordingStudioPublishable
           grant.authorize!(recording: @parent_recording, role: :edit)
         end
 
-        assert_equal "API access grant is not authorized for this capability", error.message
+        assert_equal "You only have view access, so you can't change this.", error.message
       end
 
       test "a second publish on a live parent leaves publish times unchanged" do
